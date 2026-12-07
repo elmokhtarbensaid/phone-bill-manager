@@ -95,3 +95,5 @@
 :is(#billHistory,#specialHistory) .owner-group .owner-group>summary .owner-count{font-weight:600;color:#344054}
 :is(#billHistory,#specialHistory) .owner-group .owner-group .owner-group{background:#fff;border-color:#e0e6ee}
 :is(#billHistory,#specialHistory) .owner-group:not([open])>.owner-lines{display:none}
+
+#billDialog{width:min(860px,calc(100% - 32px));max-width:calc(100% - 32px);max-height:85vh;overflow:auto;box-sizing:border-box}
