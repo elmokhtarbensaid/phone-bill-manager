@@ -1,13 +1,13 @@
 const DEFAULT={version:2,people:[],lines:[],transactions:[]};
-let data=JSON.parse(localStorage.getItem("phoneBillManagerDatabaseV1")||"null")||structuredClone(DEFAULT);
-const SUPABASE_URL="https://hvfsgpixzbblpqruapik.supabase.co";
-const SUPABASE_KEY="sb_publishable_48cBvLI6JMtH1Haw6Tu0EQ_5dKZL3bv";
-const sb=window.supabase?.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
-let user=null,channel=null,timer=null;
+let data=structuredClone(DEFAULT);
+const firebaseConfig={apiKey:"AIzaSyAcaGpFUBTQuDYvBCpr9YsNu6aSEAb5z98",authDomain:"phone-bill-manager.firebaseapp.com",projectId:"phone-bill-manager",storageBucket:"phone-bill-manager.firebasestorage.app",messagingSenderId:"708069894183",appId:"1:708069894183:web:a5a71a42b296e3d2b80602"};
+firebase.initializeApp(firebaseConfig);
+const auth=firebase.auth(),db=firebase.firestore();
+let user=null,channel=null,timer=null,ready=false,dirty=false,revision=0;
 const $=id=>document.getElementById(id);
 const money=n=>"$"+Number(n||0).toFixed(2);
 const uid=()=>crypto.randomUUID();
-function saveLocal(){localStorage.setItem("phoneBillManagerDatabaseV1",JSON.stringify(data));}
+function saveLocal(){localStorage.setItem(user?"phoneBillManagerFirebase:"+user.uid:"phoneBillManagerFirebaseLocal",JSON.stringify(data));}
 function toast(message){const el=document.createElement("div");el.textContent=message;el.style.cssText="position:fixed;right:20px;bottom:20px;background:#111;color:#fff;padding:12px 16px;border-radius:10px;z-index:9999;box-shadow:0 4px 18px rgba(0,0,0,.25);font:14px system-ui,sans-serif";document.body.appendChild(el);setTimeout(()=>el.remove(),2200);}
 function lineAmount(line,m){
   const amounts=line.monthlyAmounts||line.amounts||{};
@@ -138,13 +138,14 @@ $("addTransactionBtn").onclick=openTx;
 $("transactionForm").onsubmit=e=>{e.preventDefault();let [kind,id]=$("transactionTarget").value.split(":");data.transactions.push({id:uid(),personId:kind==="p"?id:null,lineId:kind==="l"?id:null,amount:Number($("transactionAmount").value),date:$("transactionDate").value,description:$("transactionDescription").value.trim()});$("transactionDialog").close();changed();};
 function delTx(id){if(confirm("Delete this transaction?")){data.transactions=data.transactions.filter(t=>t.id!==id);changed();}}
 document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>$(b.dataset.close).close());
-$("resetBtn").onclick=()=>{if(confirm("Reset local data? Cloud data is not deleted.")){data=structuredClone(DEFAULT);changed();}};
+$("resetBtn").onclick=()=>{if(confirm("Reset displayed local data? Cloud data is not deleted. Reload to restore cloud data.")){data=structuredClone(DEFAULT);saveLocal();render();}};
 $("exportJsonBtn").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));a.download="phone-bill-manager.json";a.click();};
 $("importJsonBtn").onclick=()=>$("jsonFileInput").click();
 $("jsonFileInput").onchange=async e=>{
   try{
     const file=e.target.files?.[0];
     if(!file)return;
+    if(user&&!ready)throw new Error("Wait for cloud sync to finish loading");
     const imported=JSON.parse(await file.text());
     if(!imported||typeof imported!=="object")throw new Error("JSON root must be an object");
     if(!Array.isArray(imported.people)||!Array.isArray(imported.lines)||!Array.isArray(imported.transactions))throw new Error("JSON must contain people, lines, and transactions arrays");
@@ -158,15 +159,35 @@ $("jsonFileInput").onchange=async e=>{
   e.target.value="";
 };
 $("openDbBtn").onclick=()=>alert("On iPhone, use Import JSON / Export JSON. On desktop, cloud sync is the recommended database.");
-$("saveDbBtn").onclick=()=>{saveLocal();scheduleSave();toast(user?"Saved to cloud":"Saved locally");};
+$("saveDbBtn").onclick=()=>{saveLocal();if(user){scheduleSave();toast("Cloud save requested");}else toast("Saved locally");};
 $("accountBtn").onclick=()=>{$("authMessage").textContent=user?user.email:"";$("signOutBtn").style.display=user?"block":"none";$("authDialog").showModal();};
-$("authForm").onsubmit=async e=>{e.preventDefault();if(!sb)return;const {error}=await sb.auth.signInWithPassword({email:$("authEmail").value,password:$("authPassword").value});$("authMessage").textContent=error?.message||"Signed in.";};
-$("signUpBtn").onclick=async()=>{const {error}=await sb.auth.signUp({email:$("authEmail").value,password:$("authPassword").value});$("authMessage").textContent=error?.message||"Account created. Check your email if confirmation is required.";};
-$("signOutBtn").onclick=async()=>{await sb.auth.signOut();$("authDialog").close();};
-async function loadCloud(){if(!user)return;const {data:r,error}=await sb.from("phone_bill_data").select("data").eq("user_id",user.id).maybeSingle();if(error){$("accountStatus").textContent="Cloud sync: database setup needed";return}if(r?.data){data=r.data;saveLocal();render()}else if(data.people.length||data.lines.length||data.transactions.length)await saveCloud();else await saveCloud();$("accountStatus").textContent="Cloud sync: "+user.email;subscribe();}
-async function saveCloud(){if(!user)return;const {error}=await sb.from("phone_bill_data").upsert({user_id:user.id,data,updated_at:new Date().toISOString()},{onConflict:"user_id"});if(error)console.error(error);}
-function scheduleSave(){clearTimeout(timer);if(user)timer=setTimeout(saveCloud,400);}
-function subscribe(){if(channel)sb.removeChannel(channel);channel=sb.channel("phone-bill-"+user.id).on("postgres_changes",{event:"*",schema:"public",table:"phone_bill_data",filter:"user_id=eq."+user.id},p=>{if(p.new?.data){data=p.new.data;saveLocal();render()}}).subscribe();}
-$("syncNowBtn").onclick=async()=>{await saveCloud();$("accountStatus").textContent="Cloud sync: saved";};
-sb?.auth.onAuthStateChange(async(_e,s)=>{user=s?.user||null;if(user){$("accountStatus").textContent="Cloud sync: loading…";await loadCloud()}else{$("accountStatus").textContent="Cloud sync: not signed in";if(channel)sb.removeChannel(channel);}});
+$("authForm").onsubmit=async e=>{e.preventDefault();try{await auth.signInWithEmailAndPassword($("authEmail").value,$("authPassword").value);$("authMessage").textContent="Signed in.";}catch(e){$("authMessage").textContent=e.message;}};
+$("signUpBtn").onclick=async()=>{try{await auth.createUserWithEmailAndPassword($("authEmail").value,$("authPassword").value);$("authMessage").textContent="Account created.";}catch(e){$("authMessage").textContent=e.message;}};
+$("signOutBtn").onclick=async()=>{if(dirty&&!(await saveCloud()))return;await auth.signOut();$("authDialog").close();};
+const cloudRef=u=>db.collection("phone_bill_data").doc(u.uid);
+function validData(d){return d&&Array.isArray(d.people)&&Array.isArray(d.lines)&&Array.isArray(d.transactions);}
+async function saveCloud(){
+ if(!user||!ready)return false;
+ const u=user,rev=revision,payload=structuredClone(data);
+ try{await cloudRef(u).set({data:payload,updated_at:firebase.firestore.FieldValue.serverTimestamp()});if(user?.uid===u.uid){if(revision===rev)dirty=false;$("accountStatus").textContent=dirty?"Cloud sync: pending":"Cloud sync: saved";}return true;}
+ catch(e){console.error(e);$("accountStatus").textContent="Cloud sync: save failed — export JSON to protect changes";return false;}
+}
+function scheduleSave(){clearTimeout(timer);if(user){dirty=true;revision++;if(ready)timer=setTimeout(saveCloud,400);else $("accountStatus").textContent="Cloud sync: not ready — export JSON to protect changes";}}
+$("syncNowBtn").onclick=async()=>{if(!user||!ready){toast("Sign in and wait for cloud sync");return;}if(await saveCloud())toast("Saved to cloud");};
+auth.onAuthStateChanged(u=>{
+ clearTimeout(timer);if(channel)channel();channel=null;user=u;ready=false;dirty=false;revision++;
+ data=structuredClone(DEFAULT);
+ try{const cached=JSON.parse(localStorage.getItem(u?"phoneBillManagerFirebase:"+u.uid:"phoneBillManagerFirebaseLocal")||"null");if(validData(cached))data=cached;}catch(e){console.error(e);}
+ render();
+ if(!u){$("accountStatus").textContent="Cloud sync: not signed in";return;}
+ $("accountStatus").textContent="Cloud sync: loading…";
+ channel=cloudRef(u).onSnapshot({includeMetadataChanges:true},snap=>{
+  if(user?.uid!==u.uid||snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
+  if(snap.exists&&!validData(snap.data().data)){$("accountStatus").textContent="Cloud sync: invalid data — export backup";return;}
+  if(!dirty&&snap.exists){data=snap.data().data;saveLocal();render();}
+  ready=true;
+  $("accountStatus").textContent=dirty?"Cloud sync: pending":snap.exists?"Cloud sync: "+u.email:"Cloud sync: empty — import your JSON backup";
+  if(dirty){clearTimeout(timer);timer=setTimeout(saveCloud,400);}
+ },e=>{ready=false;console.error(e);$("accountStatus").textContent="Cloud sync: "+e.message;});
+});
 render();
