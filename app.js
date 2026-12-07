@@ -220,6 +220,7 @@ function cancelBillEditor(){
  billDraftDirty=false;$("billDialog").close();
 }
 $("cancelBillBtn").onclick=cancelBillEditor;
+$("closeBillPopup").onclick=cancelBillEditor;
 $("billDialog").addEventListener("cancel",e=>{e.preventDefault();cancelBillEditor();});
 $("addBillBtn").onclick=()=>{
  const months=new Set([...data.lines.flatMap(l=>Object.keys(l.monthlyAmounts||l.amounts||{})),...Object.keys(data.billCharges||{})]);
