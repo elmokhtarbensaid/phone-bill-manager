@@ -83,9 +83,13 @@ function renderOverview(){
  const rows=[...data.people.flatMap(p=>buildPersonAllocations(p.id)),...data.lines.filter(l=>!l.personId).flatMap(l=>lineBreakdown(l.id))].filter(x=>!m||x.month===m);
  const due=rows.reduce((s,x)=>s+x.balance,0);
  $("statDue").textContent=money(due);$("statDue").className=due>.005?"balance-due":"balance-paid";
- const balances=data.people.map(p=>({name:p.name,credit:!m?availableCredit(p.id):0,special:buildPersonAllocations(p.id).filter(x=>!m||x.month===m).reduce((s,x)=>s+specialDue(x),0),due:breakdown(p.id).filter(x=>!m||x.month===m).reduce((s,x)=>s+x.balance,0)}));
- data.lines.filter(l=>!l.personId).forEach(l=>balances.push({name:l.number+" (unassigned)",due:lineBreakdown(l.id).filter(x=>!m||x.month===m).reduce((s,x)=>s+x.balance,0)}));
- $("outstandingList").innerHTML=balances.sort((a,b)=>b.due-a.due).map(p=>'<div class="summary-row"><strong>'+esc(p.name)+'</strong><span class="balance-split">Verizon '+money(Math.max(0,p.due-(p.special||0)))+' · Special '+money(Math.min(p.due,p.special||0))+(p.credit?' · Available credit '+money(p.credit):'')+'</span><b class="'+(p.due>.005?"balance-due":"balance-paid")+'">'+money(p.due)+'</b></div>').join("")||'<div class="empty">No people or unassigned lines yet.</div>';
+ const balances=data.people.map(p=>({key:"p:"+p.id,history:breakdown(p.id),name:p.name,credit:!m?availableCredit(p.id):0,special:buildPersonAllocations(p.id).filter(x=>!m||x.month===m).reduce((s,x)=>s+specialDue(x),0),due:breakdown(p.id).filter(x=>!m||x.month===m).reduce((s,x)=>s+x.balance,0)}));
+ data.lines.filter(l=>!l.personId).forEach(l=>balances.push({key:"l:"+l.id,history:lineBreakdown(l.id),name:l.number+" (unassigned)",due:lineBreakdown(l.id).filter(x=>!m||x.month===m).reduce((s,x)=>s+x.balance,0)}));
+ const expanded=new Set([...$("outstandingList").querySelectorAll("details[open]")].map(x=>x.dataset.balanceKey));
+ $("outstandingList").innerHTML=balances.sort((a,b)=>b.due-a.due).map(p=>{
+ const history=p.history.filter(x=>(!m||x.month===m)&&(cents(x.billed)||cents(x.paid)||cents(x.balance)));
+ return '<details class="owner-group dashboard-owner" data-balance-key="'+esc(p.key)+'" '+(expanded.has(p.key)?"open":"")+'><summary><strong>'+esc(p.name)+'</strong><span class="balance-split">Verizon '+money(Math.max(0,p.due-(p.special||0)))+' · Special '+money(Math.min(p.due,p.special||0))+(p.credit?' · Available credit '+money(p.credit):'')+'</span><b class="'+(p.due>.005?"balance-due":"balance-paid")+'">'+money(p.due)+'</b></summary><div class="owner-lines">'+history.map(x=>'<div class="month-row"><b>'+esc(x.month)+'</b><span>'+(x.billed<0?'Credit ':'Billed ')+money(Math.abs(x.billed))+'</span><span>Covered '+money(x.paid)+'</span><span>Due <b class="'+(x.balance>.005?"balance-due":"balance-paid")+'">'+money(x.balance)+'</b></span></div>').join("")+(history.length?'':'<p>No billing activity for this period.</p>')+'<small>Covered amounts include payments and applied credits.</small></div></details>';
+ }).join("")||'<div class="empty">No people or unassigned lines yet.</div>';
 }
 function renderTransactions(){
  setOptions($("txPerson"),data.people.slice().sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:"base"})).map(p=>["p:"+p.id,p.name]),"All people");
@@ -275,16 +279,7 @@ function render(){
     return `<details class="owner-group" data-owner="${esc(group.id)}" ${expandedOwners.has(group.id)?"open":""}><summary><strong>${esc(group.name)}</strong><span class="owner-count">${group.lines.length} line${group.lines.length===1?"":"s"}</span></summary><div class="owner-lines">${table}</div></details>`;
   }).join(""):'<div class="empty">No phone lines yet.</div>';
 
-  $("balancesList").innerHTML=data.people.length?data.people.map(p=>{
-    const b=breakdown(p.id);
-    return `<div class="balance-card">
-      <div class="balance-head">
-        <div><h3>${esc(p.name)}</h3><div class="line-breakdown">${lineForPerson(p.id).length?lineForPerson(p.id).map(l=>`${esc(l.number)} (${money(lineAmount(l,new Date().toISOString().slice(0,7)))} this month)`).join(" · "):"No lines assigned"}</div></div>
-        <div class="${balance(p.id)?'balance-due':'balance-paid'}">${balance(p.id)?'Due ':''}${money(balance(p.id))}</div>
-      </div>
-      <div class="month-summary">${b.map(x=>`<div class="month-row"><b>${x.month}</b><span>Billed ${money(x.billed)}</span><span>Paid ${money(x.paid)}</span><span>Due <b class="${x.balance?'balance-due':'balance-paid'}">${money(x.balance)}</b></span></div>`).join("")}</div>
-      </div>`;
-  }).join(""):'<div class="empty">Add a person to see balances.</div>';
+
 }
 
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
