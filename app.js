@@ -93,7 +93,7 @@ function renderOverview(){
  $("outstandingList").innerHTML=balances.sort((a,b)=>b.due-a.due).map(p=>'<div class="summary-row"><strong>'+esc(p.name)+'</strong><b class="'+(p.due>.005?"balance-due":"balance-paid")+'">'+money(p.due)+'</b></div>').join("")||'<div class="empty">No people or unassigned lines yet.</div>';
 }
 function renderTransactions(){
- setOptions($("txPerson"),[...data.people.map(p=>["p:"+p.id,p.name]),...data.lines.map(l=>["l:"+l.id,l.number])],"All people / lines");
+ setOptions($("txPerson"),data.people.slice().sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:"base"})).map(p=>["p:"+p.id,p.name]),"All people");
  setOptions($("txMonth"),[...new Set(data.transactions.map(t=>String(t.date||"").slice(0,7)).filter(Boolean))].sort().reverse().map(m=>[m,m]),"All months");
  const target=$("txPerson").value,m=$("txMonth").value;
  const tx=data.transactions.filter(t=>(!m||String(t.date||"").startsWith(m))&&(!target||target==="p:"+t.personId||target==="l:"+t.lineId||(target.startsWith("p:")&&data.lines.some(l=>l.id===t.lineId&&"p:"+l.personId===target)))).slice().sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")));
