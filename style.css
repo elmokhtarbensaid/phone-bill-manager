@@ -84,3 +84,14 @@
 .special-line{padding:12px 0;border-bottom:1px solid #ddd}.special-line small,.owner-lines small{display:block;color:#667085}.balance-split{margin-left:auto;color:#667085;font-size:12px}#specialDialog{max-height:85vh;overflow:auto}@media(max-width:600px){.balance-split{font-size:10px}}
 
 .shared-entry{border:1px solid #e3e7ef;border-radius:10px;padding:12px;margin:10px 0}.shared-people{display:flex;flex-wrap:wrap;gap:12px}.shared-people label{display:flex;align-items:center;gap:6px}.shared-people input{width:auto;margin:0}.shared-preview{display:block;margin:10px 0;color:#667085}
+
+/* Bill history: distinguish nested owner cards and scope disclosure styling. */
+:is(#billHistory,#specialHistory) .owner-group summary{border-bottom:0;margin-bottom:0}
+:is(#billHistory,#specialHistory) .owner-group[open]>summary{border-bottom:1px solid #e3e7ef;margin-bottom:8px}
+:is(#billHistory,#specialHistory) .owner-group:not([open])>summary::after{transform:rotate(-45deg)}
+:is(#billHistory,#specialHistory) .owner-group[open]>summary::after{transform:rotate(45deg)}
+:is(#billHistory,#specialHistory) .owner-group .owner-group{background:#f0f4f9;border-color:#dce4ee;margin-bottom:8px}
+:is(#billHistory,#specialHistory) .owner-group .owner-group>summary{padding:13px 14px}
+:is(#billHistory,#specialHistory) .owner-group .owner-group>summary .owner-count{font-weight:600;color:#344054}
+:is(#billHistory,#specialHistory) .owner-group .owner-group .owner-group{background:#fff;border-color:#e0e6ee}
+:is(#billHistory,#specialHistory) .owner-group:not([open])>.owner-lines{display:none}
