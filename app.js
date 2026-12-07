@@ -90,7 +90,7 @@ function renderOverview(){
  $("progressLabel").textContent=pct.toFixed(1)+"%";$("progressFill").style.width=pct+"%";
  const balances=data.people.map(p=>({name:p.name,due:breakdown(p.id).filter(x=>!m||x.month===m).reduce((s,x)=>s+x.balance,0)}));
  data.lines.filter(l=>!l.personId).forEach(l=>balances.push({name:l.number+" (unassigned)",due:lineBreakdown(l.id).filter(x=>!m||x.month===m).reduce((s,x)=>s+x.balance,0)}));
- $("outstandingList").innerHTML=balances.filter(p=>p.due>.005).sort((a,b)=>b.due-a.due).map(p=>'<div class="summary-row"><strong>'+esc(p.name)+'</strong><b class="balance-due">'+money(p.due)+'</b></div>').join("")||'<div class="empty">No outstanding balances for this period.</div>';
+ $("outstandingList").innerHTML=balances.sort((a,b)=>b.due-a.due).map(p=>'<div class="summary-row"><strong>'+esc(p.name)+'</strong><b class="'+(p.due>.005?"balance-due":"balance-paid")+'">'+money(p.due)+'</b></div>').join("")||'<div class="empty">No people or unassigned lines yet.</div>';
 }
 function renderTransactions(){
  setOptions($("txPerson"),[...data.people.map(p=>["p:"+p.id,p.name]),...data.lines.map(l=>["l:"+l.id,l.number])],"All people / lines");
