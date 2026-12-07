@@ -80,11 +80,36 @@ function totalDue(){
   return data.people.reduce((s,p)=>s+balance(p.id),0)+data.lines.filter(l=>!l.personId).reduce((s,l)=>s+lineDue(l.id),0);
 }
 
+
+function setOptions(el,items,first){const old=el.value;el.replaceChildren(new Option(first,""),...items.map(([v,l])=>new Option(l,v)));if([...el.options].some(o=>o.value===old))el.value=old;}
+function renderOverview(){
+ const select=$("overviewMonth");setOptions(select,months().slice().reverse().map(m=>[m,m]),"All Time");const m=select.value;
+ const rows=data.lines.flatMap(l=>(l.personId?buildPersonAllocations(l.personId).filter(x=>x.lineId===l.id):lineBreakdown(l.id)).filter(x=>!m||x.month===m));
+ const billed=rows.reduce((s,x)=>s+x.billed,0),paid=rows.reduce((s,x)=>s+x.paid,0),due=rows.reduce((s,x)=>s+x.balance,0),pct=billed?Math.min(100,Math.max(0,paid/billed*100)):0;
+ $("statBilled").textContent=money(billed);$("statPaid").textContent=money(paid);$("statDue").textContent=money(due);$("statDue").className=due>.005?"balance-due":"balance-paid";
+ $("progressLabel").textContent=pct.toFixed(1)+"%";$("progressFill").style.width=pct+"%";
+ const balances=data.people.map(p=>({name:p.name,due:breakdown(p.id).filter(x=>!m||x.month===m).reduce((s,x)=>s+x.balance,0)}));
+ data.lines.filter(l=>!l.personId).forEach(l=>balances.push({name:l.number+" (unassigned)",due:lineBreakdown(l.id).filter(x=>!m||x.month===m).reduce((s,x)=>s+x.balance,0)}));
+ $("outstandingList").innerHTML=balances.filter(p=>p.due>.005).sort((a,b)=>b.due-a.due).map(p=>'<div class="summary-row"><strong>'+esc(p.name)+'</strong><b class="balance-due">'+money(p.due)+'</b></div>').join("")||'<div class="empty">No outstanding balances for this period.</div>';
+}
+function renderTransactions(){
+ setOptions($("txPerson"),[...data.people.map(p=>["p:"+p.id,p.name]),...data.lines.map(l=>["l:"+l.id,l.number])],"All people / lines");
+ setOptions($("txMonth"),[...new Set(data.transactions.map(t=>String(t.date||"").slice(0,7)).filter(Boolean))].sort().reverse().map(m=>[m,m]),"All months");
+ const target=$("txPerson").value,m=$("txMonth").value;
+ const tx=data.transactions.filter(t=>(!m||String(t.date||"").startsWith(m))&&(!target||target==="p:"+t.personId||target==="l:"+t.lineId||(target.startsWith("p:")&&data.lines.some(l=>l.id===t.lineId&&"p:"+l.personId===target)))).slice().sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")));
+ $("txCount").textContent=tx.length+" transaction(s)";$("txTotal").textContent=money(tx.reduce((s,t)=>s+Number(t.amount||0),0));
+ $("transactionList").innerHTML=tx.map(t=>{const line=data.lines.find(l=>l.id===t.lineId),person=data.people.find(p=>p.id===(t.personId||line?.personId));return '<div class="transaction-row"><div><strong>'+esc(person?.name||line?.number||"Unassigned")+'</strong><small>'+esc(t.date||"")+' · '+esc(t.description||"Payment")+(line?" · "+esc(line.number):"")+'</small></div><b class="balance-paid">'+money(t.amount)+'</b><button class="danger" data-delete-tx="'+esc(t.id)+'" aria-label="Delete transaction">×</button></div>';}).join("")||'<div class="empty">No transactions match this filter.</div>';
+ $("transactionList").querySelectorAll("[data-delete-tx]").forEach(b=>b.onclick=()=>delTx(b.dataset.deleteTx));
+}
+$("overviewMonth").onchange=renderOverview;$("txPerson").onchange=renderTransactions;$("txMonth").onchange=renderTransactions;
+document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));document.querySelectorAll(".tab-panel").forEach(p=>p.hidden=p.id!=="panel-"+b.dataset.tab);window.scrollTo(0,0);});
+
 function render(){
   $("statLines").textContent=data.lines.length;
   $("statPeople").textContent=data.people.length;
   $("statTransactions").textContent=data.transactions.length;
-  $("statDue").textContent=money(totalDue());
+  renderOverview();
+  renderTransactions();
 
   $("peopleList").innerHTML=data.people.length?data.people.map(p=>`
     <div class="person-item">
@@ -114,8 +139,7 @@ function render(){
         <div class="${balance(p.id)?'balance-due':'balance-paid'}">${balance(p.id)?'Due ':''}${money(balance(p.id))}</div>
       </div>
       <div class="month-summary">${b.map(x=>`<div class="month-row"><b>${x.month}</b><span>Billed ${money(x.billed)}</span><span>Paid ${money(x.paid)}</span><span>Due <b class="${x.balance?'balance-due':'balance-paid'}">${money(x.balance)}</b></span></div>`).join("")}</div>
-      <div class="tx-list">${data.transactions.filter(t=>t.personId===p.id).sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))).map(t=>`<div class="tx"><span>${esc(t.date)} — ${esc(t.description||"Payment")}${t.lineId?" · "+esc(data.lines.find(l=>l.id===t.lineId)?.number||""):""}</span><b>${money(t.amount)} <button class="danger" onclick="delTx('${t.id}')">×</button></b></div>`).join("")||'<div class="muted">No payments.</div>'}</div>
-    </div>`;
+      </div>`;
   }).join(""):'<div class="empty">Add a person to see balances.</div>';
 }
 
