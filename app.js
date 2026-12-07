@@ -85,9 +85,8 @@ function setOptions(el,items,first){const old=el.value;el.replaceChildren(new Op
 function renderOverview(){
  const select=$("overviewMonth");setOptions(select,months().slice().reverse().map(m=>[m,m]),"All Time");const m=select.value;
  const rows=data.lines.flatMap(l=>(l.personId?buildPersonAllocations(l.personId).filter(x=>x.lineId===l.id):lineBreakdown(l.id)).filter(x=>!m||x.month===m));
- const billed=rows.reduce((s,x)=>s+x.billed,0),paid=rows.reduce((s,x)=>s+x.paid,0),due=rows.reduce((s,x)=>s+x.balance,0),pct=billed?Math.min(100,Math.max(0,paid/billed*100)):0;
- $("statBilled").textContent=money(billed);$("statPaid").textContent=money(paid);$("statDue").textContent=money(due);$("statDue").className=due>.005?"balance-due":"balance-paid";
- $("progressLabel").textContent=pct.toFixed(1)+"%";$("progressFill").style.width=pct+"%";
+ const due=rows.reduce((s,x)=>s+x.balance,0);
+ $("statDue").textContent=money(due);$("statDue").className=due>.005?"balance-due":"balance-paid";
  const balances=data.people.map(p=>({name:p.name,due:breakdown(p.id).filter(x=>!m||x.month===m).reduce((s,x)=>s+x.balance,0)}));
  data.lines.filter(l=>!l.personId).forEach(l=>balances.push({name:l.number+" (unassigned)",due:lineBreakdown(l.id).filter(x=>!m||x.month===m).reduce((s,x)=>s+x.balance,0)}));
  $("outstandingList").innerHTML=balances.sort((a,b)=>b.due-a.due).map(p=>'<div class="summary-row"><strong>'+esc(p.name)+'</strong><b class="'+(p.due>.005?"balance-due":"balance-paid")+'">'+money(p.due)+'</b></div>').join("")||'<div class="empty">No people or unassigned lines yet.</div>';
@@ -104,12 +103,50 @@ function renderTransactions(){
 $("overviewMonth").onchange=renderOverview;$("txPerson").onchange=renderTransactions;$("txMonth").onchange=renderTransactions;
 document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{document.querySelectorAll("[data-tab]").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));document.querySelectorAll(".tab-panel").forEach(p=>p.hidden=p.id!=="panel-"+b.dataset.tab);window.scrollTo(0,0);});
 
+
+const cents=v=>Math.round(Number(v)*100);
+let billDraftDirty=false,billDraftRevision=null;
+function billFingerprint(){return JSON.stringify(data.lines.map(l=>[l.id,l.personId,l.number,l.monthlyAmounts||l.amounts||{},l.bill]));}
+function updateBillTotals(){
+ const inputs=[...$("billShares").querySelectorAll("input")],allocated=inputs.reduce((s,i)=>s+cents(i.value||0),0),total=cents($("billTotal").value||0),remaining=total-allocated;
+ $("billAllocated").textContent=money(allocated/100);$("billRemaining").textContent=money(remaining/100);$("billRemaining").className=remaining===0?"balance-paid":"balance-due";
+ $("saveMonthlyBill").disabled=!inputs.length||!$("billMonth").value||$("billTotal").value===""||!$("billTotal").validity.valid||inputs.some(i=>!i.validity.valid)||remaining!==0||(user&&!ready);
+}
+function loadBillDraft(){
+ const m=$("billMonth").value;billDraftDirty=false;billDraftRevision=billFingerprint();
+ const lines=data.lines.slice().sort((a,b)=>(data.people.find(p=>p.id===a.personId)?.name||"Unassigned").localeCompare(data.people.find(p=>p.id===b.personId)?.name||"Unassigned")||a.number.localeCompare(b.number));
+ $("billShares").innerHTML=lines.map(l=>'<label class="bill-share"><span><strong>'+esc(l.number)+'</strong><small>'+esc(data.people.find(p=>p.id===l.personId)?.name||"Unassigned")+'</small></span><input aria-label="Share for '+esc(l.number)+'" data-line="'+esc(l.id)+'" type="number" min="0" step="0.01" required value="'+lineAmount(l,m).toFixed(2)+'"></label>').join("")||'<p>Add phone lines first.</p>';
+ const existing=lines.some(l=>Object.prototype.hasOwnProperty.call(l.monthlyAmounts||l.amounts||{},m));
+ $("billTotal").value=existing?lines.reduce((s,l)=>s+cents(lineAmount(l,m)),0)/100:"";
+ $("billNotice").textContent=existing?"Existing charges loaded. Saving replaces this month’s charges, rather than adding them again.":"Enter the bill total and each line’s share.";
+ updateBillTotals();
+}
+function renderBills(){
+ if(!$("billMonth").value)$("billMonth").value=new Date().toISOString().slice(0,7);
+ if(!billDraftDirty)loadBillDraft();else updateBillTotals();
+ const recorded=[...new Set(data.lines.flatMap(l=>Object.keys(l.monthlyAmounts||l.amounts||{})))].sort().reverse();
+ $("billHistory").innerHTML=recorded.map(m=>'<div class="summary-row"><strong>'+esc(m)+'</strong><b>'+money(data.lines.reduce((s,l)=>s+lineAmount(l,m),0))+'</b><button type="button" class="secondary" data-bill-month="'+esc(m)+'">Edit</button></div>').join("")||'<p>No recorded months yet.</p>';
+ $("billHistory").querySelectorAll("button").forEach(b=>b.onclick=()=>{if(billDraftDirty&&!confirm("Discard unsaved bill changes?"))return;$("billMonth").value=b.dataset.billMonth;loadBillDraft();});
+}
+$("billMonth").onchange=()=>{loadBillDraft();};
+$("monthlyBillForm").oninput=e=>{if(e.target.id!=="billMonth")billDraftDirty=true;updateBillTotals();};
+$("monthlyBillForm").onsubmit=e=>{
+ e.preventDefault();updateBillTotals();if($("saveMonthlyBill").disabled)return;
+ if(billDraftRevision!==billFingerprint()){alert("Phone lines or charges changed while editing. Reload the month before saving.");loadBillDraft();return;}
+ const m=$("billMonth").value;if(!/^\d{4}-\d{2}$/.test(m))return;
+ const inputs=[...$("billShares").querySelectorAll("input")];
+ if(data.lines.some(l=>Object.prototype.hasOwnProperty.call(l.monthlyAmounts||l.amounts||{},m))&&!confirm("Replace existing charges for "+m+"? Payments will remain unchanged."))return;
+ for(const i of inputs){const l=data.lines.find(l=>l.id===i.dataset.line);l.monthlyAmounts={...(l.monthlyAmounts||l.amounts||{}),[m]:cents(i.value)/100};}
+ billDraftDirty=false;changed();toast("Monthly bill saved");
+};
+
 function render(){
   $("statLines").textContent=data.lines.length;
   $("statPeople").textContent=data.people.length;
   $("statTransactions").textContent=data.transactions.length;
   renderOverview();
   renderTransactions();
+  renderBills();
 
   $("peopleList").innerHTML=data.people.length?data.people.map(p=>`
     <div class="person-item">
