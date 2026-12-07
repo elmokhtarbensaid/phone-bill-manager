@@ -142,11 +142,37 @@ function specialParts(l,m){return (l.specialCharges||{})[m]||[];}
 function specialAmount(l,m){return specialParts(l,m).reduce((s,x)=>s+Number(x.amount||0),0);}
 function regularAmount(l,m){return Math.round((lineAmount(l,m)-specialAmount(l,m))*100)/100;}
 function specialDue(row){const l=data.lines.find(x=>x.id===row.lineId);return l?Math.max(0,specialAmount(l,row.month)-row.paid):0;}
+
+function moveBillingMonth(from,kind){
+ if(user&&!ready)return;
+ if(billDraftDirty){alert("Save or discard your current bill edits first.");return;}
+ const to=prompt("Move "+(kind==="regular"?"Verizon bill":"special charges")+" from "+from+" to which month? (YYYY-MM)",from);
+ if(to===null||to===from)return;
+ if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(to)){alert("Enter a valid month in YYYY-MM format.");return;}
+ if(data.lines.some(l=>Number(l.bill||0)!==0)){alert("Legacy recurring charges must be converted to explicit monthly amounts before moving a bill.");return;}
+ if(kind==="regular"&&(data.lines.some(l=>cents(regularAmount(l,to))!==0)||sharedCharges(to).length)){alert("A Verizon bill already exists in "+to+". Nothing was changed.");return;}
+ if(!confirm("Move "+(kind==="regular"?"the Verizon bill and its additional charges":"all special charges for this month (existing destination special charges will be retained)")+" from "+from+" to "+to+"? Payment dates will not change."))return;
+ const next=structuredClone(data);
+ for(const l of next.lines){
+ const original=data.lines.find(x=>x.id===l.id);
+ const amount=kind==="regular"?regularAmount(original,from):specialAmount(original,from);
+ if(!amount)continue;
+ l.monthlyAmounts={...(l.monthlyAmounts||l.amounts||{})};
+ l.monthlyAmounts[from]=(cents(lineAmount(original,from))-cents(amount))/100;
+ l.monthlyAmounts[to]=(cents(lineAmount(original,to))+cents(amount))/100;
+ if(kind==="special"){l.specialCharges={...(l.specialCharges||{})};l.specialCharges[to]=[...(l.specialCharges[to]||[]),...(l.specialCharges[from]||[])];delete l.specialCharges[from];}
+ }
+ if(kind==="regular"){next.billCharges={...(next.billCharges||{})};if(next.billCharges[from]){next.billCharges[to]=next.billCharges[from];delete next.billCharges[from];}}
+ data=next;$("billMonth").value=to;billDraftDirty=false;changed();toast("Billing month updated");
+}
+
 function renderSpecialHistory(recorded){
  const open=new Set([...$("billHistory").querySelectorAll("details[open]")].map(x=>x.dataset.month));
  const details=(m,special)=>data.lines.map(l=>{const amount=special?specialAmount(l,m):regularAmount(l,m);return amount?'<div class="summary-row"><span>'+esc(l.number)+' · '+esc(data.people.find(p=>p.id===l.personId)?.name||"Unassigned")+(special?'<small>'+specialParts(l,m).map(x=>esc(x.title)+" "+money(x.amount)).join(" · ")+'</small>':'')+'</span><b>'+money(amount)+'</b></div>':'';}).join("");
- $("billHistory").innerHTML=recorded.filter(m=>data.lines.some(l=>regularAmount(l,m)!==0)||sharedTotal(m)!==0).map(m=>'<details class="owner-group" data-month="'+esc(m)+'" '+(open.has(m)?"open":"")+'><summary><strong>'+esc(m)+'</strong><span class="owner-count">'+money(data.lines.reduce((s,l)=>s+regularAmount(l,m),0)+sharedTotal(m))+'</span></summary><div class="owner-lines">'+details(m,false)+sharedHistory(m)+'<button type="button" class="secondary" data-bill-month="'+esc(m)+'">Edit bill</button> <button type="button" class="secondary" data-classify="'+esc(m)+'">Separate special charges</button></div></details>').join("")||'<p>No monthly bills yet.</p>';
- $("specialHistory").innerHTML=recorded.filter(m=>data.lines.some(l=>specialAmount(l,m)>0)).map(m=>'<details class="owner-group"><summary><strong>'+esc(m)+'</strong><span class="owner-count">'+money(data.lines.reduce((s,l)=>s+specialAmount(l,m),0))+'</span></summary><div class="owner-lines">'+details(m,true)+'<button type="button" class="secondary" data-classify="'+esc(m)+'">Edit classification</button></div></details>').join("")||'<p>No special charges classified yet.</p>';
+ $("billHistory").innerHTML=recorded.filter(m=>data.lines.some(l=>regularAmount(l,m)!==0)||sharedTotal(m)!==0).map(m=>'<details class="owner-group" data-month="'+esc(m)+'" '+(open.has(m)?"open":"")+'><summary><strong>'+esc(m)+'</strong><span class="owner-count">'+money(data.lines.reduce((s,l)=>s+regularAmount(l,m),0)+sharedTotal(m))+'</span></summary><div class="owner-lines">'+details(m,false)+sharedHistory(m)+'<button type="button" class="secondary" data-bill-month="'+esc(m)+'">Edit bill</button> <button type="button" class="secondary" data-classify="'+esc(m)+'">Separate special charges</button> <button type="button" class="secondary" data-move-regular="'+esc(m)+'">Change billing month</button></div></details>').join("")||'<p>No monthly bills yet.</p>';
+ $("specialHistory").innerHTML=recorded.filter(m=>data.lines.some(l=>specialAmount(l,m)>0)).map(m=>'<details class="owner-group"><summary><strong>'+esc(m)+'</strong><span class="owner-count">'+money(data.lines.reduce((s,l)=>s+specialAmount(l,m),0))+'</span></summary><div class="owner-lines">'+details(m,true)+'<button type="button" class="secondary" data-classify="'+esc(m)+'">Edit classification</button> <button type="button" class="secondary" data-move-special="'+esc(m)+'">Change charge month</button></div></details>').join("")||'<p>No special charges classified yet.</p>';
+ document.querySelectorAll("[data-move-regular]").forEach(b=>b.onclick=()=>moveBillingMonth(b.dataset.moveRegular,"regular"));
+ document.querySelectorAll("[data-move-special]").forEach(b=>b.onclick=()=>moveBillingMonth(b.dataset.moveSpecial,"special"));
  document.querySelectorAll("[data-classify]").forEach(b=>b.onclick=()=>openSpecial(b.dataset.classify));
 }
 let specialRevision="";
