@@ -42,7 +42,7 @@ function lineBreakdown(lineId){
 function buildPersonAllocations(personId){
   const lines=lineForPerson(personId);
   const bills=[];
-  months().forEach(m=>lines.forEach(l=>bills.push({lineId:l.id,month:m,billed:lineAmount(l,m),paid:0})));
+  months().forEach(m=>{lines.forEach(l=>bills.push({lineId:l.id,month:m,billed:lineAmount(l,m),paid:0}));const amount=sharedFor(m,personId);if(amount)bills.push({lineId:null,month:m,billed:amount,paid:0});});
   const txs=data.transactions.filter(t=>t.personId===personId || (t.lineId && lines.some(l=>l.id===t.lineId))).slice().sort((a,b)=>String(a.date||"").localeCompare(String(b.date||""))||String(a.id).localeCompare(String(b.id)));
   for(const t of txs){
     let rem=Math.max(0,Number(t.amount)||0);
@@ -84,7 +84,7 @@ function totalDue(){
 function setOptions(el,items,first){const old=el.value;el.replaceChildren(new Option(first,""),...items.map(([v,l])=>new Option(l,v)));if([...el.options].some(o=>o.value===old))el.value=old;}
 function renderOverview(){
  const select=$("overviewMonth");setOptions(select,months().slice().reverse().map(m=>[m,m]),"All Time");const m=select.value;
- const rows=data.lines.flatMap(l=>(l.personId?buildPersonAllocations(l.personId).filter(x=>x.lineId===l.id):lineBreakdown(l.id)).filter(x=>!m||x.month===m));
+ const rows=[...data.people.flatMap(p=>buildPersonAllocations(p.id)),...data.lines.filter(l=>!l.personId).flatMap(l=>lineBreakdown(l.id))].filter(x=>!m||x.month===m);
  const due=rows.reduce((s,x)=>s+x.balance,0);
  $("statDue").textContent=money(due);$("statDue").className=due>.005?"balance-due":"balance-paid";
  const balances=data.people.map(p=>({name:p.name,special:buildPersonAllocations(p.id).filter(x=>!m||x.month===m).reduce((s,x)=>s+specialDue(x),0),due:breakdown(p.id).filter(x=>!m||x.month===m).reduce((s,x)=>s+x.balance,0)}));
@@ -106,18 +106,33 @@ document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{document.query
 
 const cents=v=>Math.round(Number(v)*100);
 let billDraftDirty=false,billDraftRevision=null;
-function billFingerprint(){return JSON.stringify(data.lines.map(l=>[l.id,l.personId,l.number,l.monthlyAmounts||l.amounts||{},l.bill,l.specialCharges||{}]));}
+
+function sharedCharges(m){return (data.billCharges||{})[m]||[];}
+function splitCharge(x){const ids=[...new Set(x.people)].sort(),n=ids.length,v=cents(x.amount);return ids.map((id,i)=>({id,amount:(Math.floor(v/n)+(i<v%n?1:0))/100}));}
+function sharedFor(m,id){return sharedCharges(m).flatMap(splitCharge).filter(x=>x.id===id).reduce((s,x)=>s+x.amount,0);}
+function sharedTotal(m){return sharedCharges(m).reduce((s,x)=>s+Number(x.amount),0);}
+function readSharedDraft(){return [...$("sharedRows").children].map(r=>({title:r.querySelector(".shared-title").value.trim(),amount:Number(r.querySelector(".shared-amount").value),people:[...r.querySelectorAll("input:checked")].map(i=>i.value)}));}
+function addSharedRow(x={title:"",amount:"",people:[]}){
+ const r=document.createElement("div");r.className="shared-entry";
+ r.innerHTML='<div class="filters"><label>Description<input required class="shared-title" value="'+esc(x.title)+'"></label><label>Amount<input required type="number" min="0.01" step="0.01" class="shared-amount" value="'+esc(x.amount)+'"></label></div><div class="shared-people">'+data.people.map(p=>'<label><input type="checkbox" value="'+esc(p.id)+'" '+(x.people.includes(p.id)?"checked":"")+'>'+esc(p.name)+'</label>').join("")+'</div><small class="shared-preview"></small><button type="button" class="secondary">Remove charge</button>';
+ r.querySelector("button").onclick=()=>{r.remove();billDraftDirty=true;updateBillTotals();};$("sharedRows").append(r);
+}
+$("addSharedBtn").onclick=()=>{addSharedRow();billDraftDirty=true;updateBillTotals();};
+function sharedHistory(m){return sharedCharges(m).map(x=>'<div class="summary-row"><span><strong>'+esc(x.title)+'</strong><small>'+splitCharge(x).map(a=>esc(data.people.find(p=>p.id===a.id)?.name||"Unknown")+' '+money(a.amount)).join(" · ")+'</small></span><b>'+money(x.amount)+'</b></div>').join("");}
+
+function billFingerprint(){return JSON.stringify([data.lines.map(l=>[l.id,l.personId,l.number,l.monthlyAmounts||l.amounts||{},l.bill,l.specialCharges||{}]),data.billCharges||{},data.people]);}
 function updateBillTotals(){
- const inputs=[...$("billShares").querySelectorAll("input")],allocated=inputs.reduce((s,i)=>s+cents(i.value||0),0),total=cents($("billTotal").value||0),remaining=total-allocated;
+ const shared=readSharedDraft();[...$("sharedRows").children].forEach((r,i)=>{r.querySelector(".shared-preview").textContent=splitCharge(shared[i]).map(a=>(data.people.find(p=>p.id===a.id)?.name||"Unknown")+" "+money(a.amount)).join(" · ");});const inputs=[...$("billShares").querySelectorAll("input")],allocated=inputs.reduce((s,i)=>s+cents(i.value||0),0)+shared.reduce((s,x)=>s+cents(x.amount||0),0),total=cents($("billTotal").value||0),remaining=total-allocated;
  $("billAllocated").textContent=money(allocated/100);$("billRemaining").textContent=money(remaining/100);$("billRemaining").className=remaining===0?"balance-paid":"balance-due";
- $("saveMonthlyBill").disabled=!inputs.length||!$("billMonth").value||$("billTotal").value===""||!$("billTotal").validity.valid||inputs.some(i=>!i.validity.valid)||remaining!==0||(user&&!ready);
+ $("saveMonthlyBill").disabled=!inputs.length||!$("billMonth").value||$("billTotal").value===""||!$("billTotal").validity.valid||inputs.some(i=>!i.validity.valid)||shared.some(x=>!x.title||!x.people.length||x.amount<=0)||!$("monthlyBillForm").checkValidity()||remaining!==0||(user&&!ready);
 }
 function loadBillDraft(){
  const m=$("billMonth").value;billDraftDirty=false;billDraftRevision=billFingerprint();
  const lines=data.lines.slice().sort((a,b)=>(data.people.find(p=>p.id===a.personId)?.name||"Unassigned").localeCompare(data.people.find(p=>p.id===b.personId)?.name||"Unassigned")||a.number.localeCompare(b.number));
  $("billShares").innerHTML=lines.map(l=>'<label class="bill-share"><span><strong>'+esc(l.number)+'</strong><small>'+esc(data.people.find(p=>p.id===l.personId)?.name||"Unassigned")+'</small></span><input aria-label="Share for '+esc(l.number)+'" data-line="'+esc(l.id)+'" type="number" min="0" step="0.01" required value="'+regularAmount(l,m).toFixed(2)+'"></label>').join("")||'<p>Add phone lines first.</p>';
+ $("sharedRows").replaceChildren();sharedCharges(m).forEach(addSharedRow);
  const existing=lines.some(l=>Object.prototype.hasOwnProperty.call(l.monthlyAmounts||l.amounts||{},m));
- $("billTotal").value=existing?lines.reduce((s,l)=>s+cents(regularAmount(l,m)),0)/100:"";
+ $("billTotal").value=existing?lines.reduce((s,l)=>s+cents(regularAmount(l,m)),0)/100+sharedTotal(m):"";
  $("billNotice").textContent=existing?"Existing charges loaded. Saving replaces this month’s charges, rather than adding them again.":"Enter the bill total and each line’s share.";
  updateBillTotals();
 }
@@ -129,7 +144,7 @@ function specialDue(row){const l=data.lines.find(x=>x.id===row.lineId);return l?
 function renderSpecialHistory(recorded){
  const open=new Set([...$("billHistory").querySelectorAll("details[open]")].map(x=>x.dataset.month));
  const details=(m,special)=>data.lines.map(l=>{const amount=special?specialAmount(l,m):regularAmount(l,m);return amount?'<div class="summary-row"><span>'+esc(l.number)+' · '+esc(data.people.find(p=>p.id===l.personId)?.name||"Unassigned")+(special?'<small>'+specialParts(l,m).map(x=>esc(x.title)+" "+money(x.amount)).join(" · ")+'</small>':'')+'</span><b>'+money(amount)+'</b></div>':'';}).join("");
- $("billHistory").innerHTML=recorded.filter(m=>data.lines.some(l=>regularAmount(l,m)!==0)).map(m=>'<details class="owner-group" data-month="'+esc(m)+'" '+(open.has(m)?"open":"")+'><summary><strong>'+esc(m)+'</strong><span class="owner-count">'+money(data.lines.reduce((s,l)=>s+regularAmount(l,m),0))+'</span></summary><div class="owner-lines">'+details(m,false)+'<button type="button" class="secondary" data-bill-month="'+esc(m)+'">Edit bill</button> <button type="button" class="secondary" data-classify="'+esc(m)+'">Separate special charges</button></div></details>').join("")||'<p>No monthly bills yet.</p>';
+ $("billHistory").innerHTML=recorded.filter(m=>data.lines.some(l=>regularAmount(l,m)!==0)||sharedTotal(m)!==0).map(m=>'<details class="owner-group" data-month="'+esc(m)+'" '+(open.has(m)?"open":"")+'><summary><strong>'+esc(m)+'</strong><span class="owner-count">'+money(data.lines.reduce((s,l)=>s+regularAmount(l,m),0)+sharedTotal(m))+'</span></summary><div class="owner-lines">'+details(m,false)+sharedHistory(m)+'<button type="button" class="secondary" data-bill-month="'+esc(m)+'">Edit bill</button> <button type="button" class="secondary" data-classify="'+esc(m)+'">Separate special charges</button></div></details>').join("")||'<p>No monthly bills yet.</p>';
  $("specialHistory").innerHTML=recorded.filter(m=>data.lines.some(l=>specialAmount(l,m)>0)).map(m=>'<details class="owner-group"><summary><strong>'+esc(m)+'</strong><span class="owner-count">'+money(data.lines.reduce((s,l)=>s+specialAmount(l,m),0))+'</span></summary><div class="owner-lines">'+details(m,true)+'<button type="button" class="secondary" data-classify="'+esc(m)+'">Edit classification</button></div></details>').join("")||'<p>No special charges classified yet.</p>';
  document.querySelectorAll("[data-classify]").forEach(b=>b.onclick=()=>openSpecial(b.dataset.classify));
 }
@@ -164,7 +179,7 @@ $("monthlyBillForm").onsubmit=e=>{
  const inputs=[...$("billShares").querySelectorAll("input")];
  if(data.lines.some(l=>Object.prototype.hasOwnProperty.call(l.monthlyAmounts||l.amounts||{},m))&&!confirm("Replace existing charges for "+m+"? Payments will remain unchanged."))return;
  for(const i of inputs){const l=data.lines.find(l=>l.id===i.dataset.line);l.monthlyAmounts={...(l.monthlyAmounts||l.amounts||{}),[m]:cents(i.value)/100+specialAmount(l,m)};}
- billDraftDirty=false;changed();toast("Monthly bill saved");
+ data.billCharges={...(data.billCharges||{}),[m]:readSharedDraft()};billDraftDirty=false;changed();toast("Monthly bill saved");
 };
 
 function render(){
@@ -217,7 +232,7 @@ function render(){
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function changed(){saveLocal();render();scheduleSave();}
 function editPerson(id){const p=data.people.find(x=>x.id===id);$("personId").value=p.id;$("personName").value=p.name;$("personDialogTitle").textContent="Edit Person";$("personDialog").showModal();}
-function delPerson(id){if(!confirm("Delete this person? Lines will become unassigned."))return;data.lines.forEach(l=>{if(l.personId===id)l.personId=null});data.people=data.people.filter(p=>p.id!==id);changed();}
+function delPerson(id){if(Object.values(data.billCharges||{}).flat().some(x=>x.people.includes(id))){alert("Remove this person from additional bill charges before deleting.");return;}if(!confirm("Delete this person? Lines will become unassigned."))return;data.lines.forEach(l=>{if(l.personId===id)l.personId=null});data.people=data.people.filter(p=>p.id!==id);changed();}
 $("personForm").onsubmit=e=>{e.preventDefault();const id=$("personId").value,n=$("personName").value.trim();if(id)data.people.find(p=>p.id===id).name=n;else data.people.push({id:uid(),name:n});$("personDialog").close();changed();};
 $("addPersonBtn").onclick=()=>{$("personId").value="";$("personName").value="";$("personDialogTitle").textContent="Add Person";$("personDialog").showModal();};
 function fillPeople(sel,selected=""){sel.innerHTML='<option value="">Unassigned</option>'+data.people.map(p=>`<option value="${p.id}" ${p.id===selected?"selected":""}>${esc(p.name)}</option>`).join("")}
@@ -248,7 +263,7 @@ $("jsonFileInput").onchange=async e=>{
     imported.people.forEach(p=>{if(!p.id)p.id=uid();if(typeof p.name!=="string")p.name=String(p.name??"");});
     imported.lines.forEach(l=>{if(!l.id)l.id=uid();if(!l.monthlyAmounts&&l.amounts)l.monthlyAmounts=l.amounts;if(!l.monthlyAmounts)l.monthlyAmounts={};if(l.personId===undefined)l.personId=null;if(l.note===undefined)l.note="";l.bill=Number(l.bill||0);});
     imported.transactions.forEach(t=>{if(!t.id)t.id=uid();if(t.personId===undefined)t.personId=null;if(t.lineId===undefined)t.lineId=null;t.amount=Number(t.amount||0);});
-    data={version:2,people:imported.people,lines:imported.lines,transactions:imported.transactions};
+    data={version:2,people:imported.people,lines:imported.lines,transactions:imported.transactions,billCharges:imported.billCharges||{}};
     saveLocal();render();scheduleSave();toast("Imported successfully");
   }catch(x){console.error(x);alert("Could not import JSON: "+(x.message||"Invalid JSON file"));}
   e.target.value="";
