@@ -254,32 +254,15 @@ function render(){
   renderTransactions();
   renderBills();
 
-  $("peopleList").innerHTML=data.people.length?data.people.map(p=>`
-    <div class="person-item">
-      <div class="person-main">
-        <strong>${esc(p.name)}</strong>
-        <small>${lineForPerson(p.id).length} line(s) · ${money(balance(p.id))} due</small>
-      </div>
-      <div class="actions">
-        <button class="secondary" onclick="editPerson('${p.id}')">Edit</button>
-        <button class="danger" onclick="delPerson('${p.id}')">Delete</button>
-      </div>
-    </div>`).join(""):'<div class="empty">No people yet.<br>Add someone to assign phone lines.</div>';
-
-  const expandedOwners=new Set([...$("linesList").querySelectorAll("details[open]")].map(el=>el.dataset.owner));
-  const groups=data.people.slice().sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:"base"})).map(p=>({id:p.id,name:p.name,lines:lineForPerson(p.id)})).filter(g=>g.lines.length);
+  const expandedOwners=new Set([...$("peopleList").querySelectorAll("details[open]")].map(el=>el.dataset.owner));
+  const groups=data.people.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(p=>({id:p.id,name:p.name,lines:lineForPerson(p.id),person:p}));
   const unassigned=data.lines.filter(l=>!data.people.some(p=>p.id===l.personId));
   if(unassigned.length)groups.push({id:"__unassigned__",name:"Unassigned",lines:unassigned});
-  $("linesList").innerHTML=groups.length?groups.map(group=>{
-    const table=`<table class="lines-table"><thead><tr><th>Phone</th><th>Person</th><th>Total Billed</th><th>Total Paid</th><th>Total Due</th><th>Note</th><th></th></tr></thead><tbody>${group.lines.map(l=>{
-    const bd=l.personId?buildPersonAllocations(l.personId).filter(x=>x.lineId===l.id):lineBreakdown(l.id);
-    const billed=bd.reduce((s,x)=>s+x.billed,0);
-    const paid=bd.reduce((s,x)=>s+x.paid,0);
-    const due=bd.reduce((s,x)=>s+x.balance,0);
-    return `<tr><td><strong>${esc(l.number)}</strong></td><td>${esc(data.people.find(p=>p.id===l.personId)?.name||"Unassigned")}</td><td><strong>${money(billed)}</strong></td><td><strong>${money(paid)}</strong></td><td class="${due?'balance-due':'balance-paid'}"><strong>${money(due)}</strong></td><td>${esc(l.note||"—")}</td><td><div class="actions"><button class="secondary" onclick="editLine('${l.id}')">Edit</button> <button class="danger" onclick="delLine('${l.id}')">Delete</button></div></td></tr>`;
-  }).join("")}</tbody></table>`;
-    return `<details class="owner-group" data-owner="${esc(group.id)}" ${expandedOwners.has(group.id)?"open":""}><summary><strong>${esc(group.name)}</strong><span class="owner-count">${group.lines.length} line${group.lines.length===1?"":"s"}</span></summary><div class="owner-lines">${table}</div></details>`;
-  }).join(""):'<div class="empty">No phone lines yet.</div>';
+  $("peopleList").innerHTML=groups.map(g=>{
+    const due=g.person?balance(g.id):null;
+    const lines=g.lines.map(l=>`<div class="merged-line"><div><strong>${esc(l.number)}</strong>${l.note?'<small>'+esc(l.note)+'</small>':''}</div><div class="actions"><button class="secondary" onclick="editLine('${l.id}')">Edit</button><button class="danger" onclick="delLine('${l.id}')">Delete</button></div></div>`).join("");
+    return `<details class="owner-group merged-owner" data-owner="${esc(g.id)}" ${expandedOwners.has(g.id)?"open":""}><summary><div><strong>${esc(g.name)}</strong><small>${g.lines.length} line${g.lines.length===1?"":"s"}</small></div>${due===null?"":'<b class="'+(due>0?"balance-due":"balance-paid")+'">'+money(due)+' due</b>'}</summary><div class="owner-lines">${g.person?`<div class="merged-person-actions"><button class="secondary" onclick="editPerson('${g.id}')">Edit Person</button><button class="danger" onclick="delPerson('${g.id}')">Delete Person</button></div>`:""}${lines||'<p>No assigned phone lines.</p>'}</div></details>`;
+  }).join("")||'<div class="empty">No people or phone lines yet.</div>';
 
 
 }
