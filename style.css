@@ -137,3 +137,5 @@ html[data-theme=dark]{color-scheme:dark;--pbm-f7f5f3:#101010;--pbm-211b19:#f5f5f
 header,button:not(.secondary):not([data-tab]),.app-nav button[aria-pressed=true]{color:#fff}#billDialog .bill-modal-header{color:var(--pbm-211b19,#211b19)}
 
 #panel-people:not([hidden]){display:grid;grid-template-columns:minmax(260px,1fr) minmax(0,2fr);gap:20px;align-items:start}#panel-people>article{min-width:0}@media(max-width:850px){#panel-people:not([hidden]){grid-template-columns:minmax(0,1fr);gap:14px}}@media(max-width:600px){.app-nav button{font-size:clamp(8px,2.45vw,11px)}}
+
+.people-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}#panel-people>article:first-child>.head{flex-wrap:wrap;gap:10px}#lineDialog.add-line-simple label:has(#lineBill),#lineDialog.add-line-simple label:has(#lineNote),#lineDialog.add-line-simple .month-editor{display:none}
