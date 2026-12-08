@@ -106,22 +106,25 @@ function exportPersonStatement(id){
  const bar=document.createElement("div");bar.style.cssText="position:sticky;top:0;background:white;padding:calc(12px + env(safe-area-inset-top)) 16px 12px;display:flex;gap:10px;z-index:1;border-bottom:1px solid #ddd";
  const back=document.createElement("button"),share=document.createElement("button");back.textContent="Back to Dashboard";share.textContent="Share PDF";bar.append(back,share);
  const body=document.createElement("div");body.style.cssText="padding:20px 16px calc(24px + env(safe-area-inset-bottom));font:14px system-ui,sans-serif";
- const summary=[["Total billed",money(charges)],["Total credits","-"+money(credits)],["Total paid","-"+money(payments)],["Remaining balance",money(sum("balance"))],["Available credit",money(alloc.availableCredit)]];
- const rows=history.map(x=>[month(x.month),billed(x.billed),money(x.paid),money(x.balance)]);
- rows.push(["Total charges",money(charges),money(sum("paid")),money(sum("balance"))]);
+ const signed=n=>n>0?"+"+money(n):n<0?"-"+money(-n):money(0);
+ const txs=data.transactions.filter(t=>t.personId===id||(t.lineId&&lines.some(l=>l.id===t.lineId)));
+ const paidByMonth=new Map();for(const t of txs){const m=String(t.date||"").slice(0,7);const k=/^\d{4}-\d{2}$/.test(m)?m:"Undated";paidByMonth.set(k,(paidByMonth.get(k)||0)+Math.max(0,cents(t.amount||0)));}
+ const statementMonths=[...new Set([...history.map(x=>x.month),...paidByMonth.keys()])].sort();
+ const rows=statementMonths.map(m=>[m==="Undated"?m:month(m),signed(history.find(x=>x.month===m)?.billed||0),signed(-(paidByMonth.get(m)||0)/100)]);
+ const summary=[["Total billed",signed(charges)],["Total credits",signed(-credits)],["Total paid",signed(-payments)],["Statement balance",signed((cents(charges)-cents(credits)-cents(payments))/100)]];
  body.style.cssText="padding:8px 0 calc(16px + env(safe-area-inset-bottom));background:#eee";
  dialog.append(bar,body);document.body.append(dialog);dialog.addEventListener("close",()=>dialog.remove());back.onclick=()=>dialog.close();dialog.showModal();
  // Build a self-contained, paginated PDF using standard PDF fonts.
  function makePDF(){
  const clean=s=>String(s).normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^\x20-\x7e]/g,"-").replace(/[\\()]/g,"\\$&");
  const pages=[],visualPages=[];let cmds=[],visual=[],y=755;
- const put=(s,x,yy,size=11,bold=false,color="0.13 0.13 0.13")=>{visual.push({type:"text",s:String(s),x,y:792-yy,size,bold,color});cmds.push("BT /"+(bold?"F2":"F1")+" "+size+" Tf "+color+" rg 1 0 0 1 "+x+" "+yy+" Tm ("+clean(s)+") Tj ET");};
+ const put=(s,x,yy,size=11,bold=false,color="0 0 0")=>{visual.push({type:"text",s:String(s),x,y:792-yy,size,bold,color});cmds.push("BT /"+(bold?"F2":"F1")+" "+size+" Tf "+color+" rg 1 0 0 1 "+x+" "+yy+" Tm ("+clean(s)+") Tj ET");};
  const rule=()=>{visual.push({type:"line",y:792-y+7});cmds.push("0.85 G 24 "+(y-7)+" m 588 "+(y-7)+" l S");};
  const shade=(yy,h)=>{visual.push({type:"rect",y:792-yy-h,h});cmds.push("0.93 g 24 "+yy+" 564 "+h+" re f");};
- const header=()=>{put("Phone Bill Manager",24,y,27,true,"0.73 0.11 0.11");y-=40;put("Bill statement - "+p.name,24,y,21,true);y-=30;for(const l of lines){if(y<100)break;put(l.number,24,y,14);y-=20;}put("All billing history | "+new Date().toLocaleDateString("en-US"),24,y,14);y-=32;shade(y-10,30);["Month","Billed","Settled","Due"].forEach((v,i)=>put(v,[28,252,370,495][i],y,13,true));rule();y-=29;};
+ const header=()=>{put("Phone Bill Manager",24,y,27,true,"0.73 0.11 0.11");y-=40;put("Bill statement - "+p.name,24,y,21,true);y-=30;for(const l of lines){if(y<100)break;put(l.number,24,y,14);y-=20;}put("All billing history | "+new Date().toLocaleDateString("en-US"),24,y,14);y-=32;shade(y-10,30);["Month","Billed","Paid"].forEach((v,i)=>put(v,[28,315,475][i],y,13,true));rule();y-=29;};
  const next=()=>{pages.push(cmds.join("\n"));visualPages.push(visual);cmds=[];visual=[];y=755;header();};
- header();for(const row of rows){if(y<95)next();if(row===rows[rows.length-1])shade(y-10,28);row.forEach((v,i)=>put(v,[28,252,370,495][i],y,14,row===rows[rows.length-1]));rule();y-=31;}
- if(y<205)next();y-=3;put("Settled = payments received + credits applied.",24,y,12);y-=16;put("Total charges exclude credits; monthly billed amounts include credits.",24,y,12);y-=25;put("Bill Summary",24,y,20,true);y-=25;for(const [k,v] of summary){const color=k==="Remaining balance"?"0.73 0.11 0.11":k==="Available credit"?"0.09 0.44 0.27":"0.13 0.13 0.13";put(k,24,y,14,true,color);put(v,370,y,14,true,color);y-=23;}pages.push(cmds.join("\n"));visualPages.push(visual);
+ header();for(const row of rows){if(y<95)next();row.forEach((v,i)=>put(v,[28,315,475][i],y,14,false));rule();y-=31;}
+ if(y<160)next();y-=12;put("Statement Summary",24,y,20,true);y-=30;for(const [k,v] of summary){if(k==="Statement balance"){shade(y-10,30);}put(k,28,y,14,true,"0 0 0");put(v,475,y,14,true,"0 0 0");y-=28;}pages.push(cmds.join("\n"));visualPages.push(visual);
  const objects=["<< /Type /Catalog /Pages 2 0 R >>","<< /Type /Pages /Kids ["+pages.map((_,i)=>(5+i*2)+" 0 R").join(" ")+"] /Count "+pages.length+" >>","<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>","<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>"];
  pages.forEach((s,i)=>{objects.push("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents "+(6+i*2)+" 0 R >>","<< /Length "+s.length+" >>\nstream\n"+s+"\nendstream");});
  let pdf="%PDF-1.4\n",offsets=[0];objects.forEach((o,i)=>{offsets.push(pdf.length);pdf+=(i+1)+" 0 obj\n"+o+"\nendobj\n";});const xref=pdf.length;pdf+="xref\n0 "+offsets.length+"\n0000000000 65535 f \n"+offsets.slice(1).map(n=>String(n).padStart(10,"0")+" 00000 n \n").join("")+"trailer\n<< /Size "+offsets.length+" /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF\n";
