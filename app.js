@@ -117,14 +117,14 @@ function exportPersonStatement(id){
  // Build a self-contained, paginated PDF using standard PDF fonts.
  function makePDF(){
  const clean=s=>String(s).normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^\x20-\x7e]/g,"-").replace(/[\\()]/g,"\\$&");
- const pages=[],visualPages=[];let cmds=[],visual=[],y=755;
+ const pages=[],visualPages=[];let cmds=[],visual=[],y=755; const rowHeight=Math.max(31,Math.min(60,Math.floor((755-48-36-24*lines.length-36-36-24-36-3*36-30)/Math.max(1,rows.length))));
  const put=(s,x,yy,size=11,bold=false,color="0 0 0")=>{visual.push({type:"text",s:String(s),x,y:792-yy,size,bold,color});cmds.push("BT /"+(bold?"F2":"F1")+" "+size+" Tf "+color+" rg 1 0 0 1 "+x+" "+yy+" Tm ("+clean(s)+") Tj ET");};
  const rule=()=>{visual.push({type:"line",y:792-y+7});cmds.push("0.85 G 24 "+(y-7)+" m 588 "+(y-7)+" l S");};
  const shade=(yy,h)=>{visual.push({type:"rect",y:792-yy-h,h});cmds.push("0.93 g 24 "+yy+" 564 "+h+" re f");};
- const header=()=>{put("Phone Bill Manager",24,y,27,true,"0.73 0.11 0.11");y-=40;put("Bill statement - "+p.name,24,y,21,true);y-=30;for(const l of lines){if(y<100)break;put(l.number,24,y,14);y-=20;}put("All billing history | "+new Date().toLocaleDateString("en-US"),24,y,14);y-=32;shade(y-10,30);["Month","Billed","Paid"].forEach((v,i)=>put(v,[28,315,475][i],y,13,true));rule();y-=29;};
+ const header=()=>{put("Phone Bill Manager",24,y,30,true,"0.73 0.11 0.11");y-=48;put("Bill statement - "+p.name,24,y,23,true);y-=36;for(const l of lines){if(y<100)break;put(l.number,24,y,16);y-=24;}put("All billing history | "+new Date().toLocaleDateString("en-US"),24,y,16);y-=36;shade(y-12,36);["Month","Billed","Paid"].forEach((v,i)=>put(v,[28,315,475][i],y,15,true));rule();y-=36;};
  const next=()=>{pages.push(cmds.join("\n"));visualPages.push(visual);cmds=[];visual=[];y=755;header();};
- header();for(const row of rows){if(y<95)next();row.forEach((v,i)=>put(v,[28,315,475][i],y,14,false));rule();y-=31;}
- if(y<160)next();y-=12;put("Statement Summary",24,y,20,true);y-=30;for(const [k,v] of summary){const final=k==="Statement balance"||k==="Statement credit";if(final){shade(y-10,30);}const color=final?(netBalance>0?"0.73 0.11 0.11":"0.09 0.44 0.27"):"0 0 0";put(k,28,y,14,true,color);put(v,475,y,14,true,color);y-=28;}pages.push(cmds.join("\n"));visualPages.push(visual);
+ header();for(const row of rows){if(y<rowHeight+40)next();row.forEach((v,i)=>put(v,[28,315,475][i],y,16,false));rule();y-=rowHeight;}
+ if(y<198)next();y-=24;put("Statement Summary",24,y,23,true);y-=36;for(const [k,v] of summary){const final=k==="Statement balance"||k==="Statement credit";if(final){shade(y-12,36);}const color=final?(netBalance>0?"0.73 0.11 0.11":"0.09 0.44 0.27"):"0 0 0";put(k,28,y,16,true,color);put(v,475,y,16,true,color);y-=36;}pages.push(cmds.join("\n"));visualPages.push(visual);
  const objects=["<< /Type /Catalog /Pages 2 0 R >>","<< /Type /Pages /Kids ["+pages.map((_,i)=>(5+i*2)+" 0 R").join(" ")+"] /Count "+pages.length+" >>","<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>","<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>"];
  pages.forEach((s,i)=>{objects.push("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents "+(6+i*2)+" 0 R >>","<< /Length "+s.length+" >>\nstream\n"+s+"\nendstream");});
  let pdf="%PDF-1.4\n",offsets=[0];objects.forEach((o,i)=>{offsets.push(pdf.length);pdf+=(i+1)+" 0 obj\n"+o+"\nendobj\n";});const xref=pdf.length;pdf+="xref\n0 "+offsets.length+"\n0000000000 65535 f \n"+offsets.slice(1).map(n=>String(n).padStart(10,"0")+" 00000 n \n").join("")+"trailer\n<< /Size "+offsets.length+" /Root 1 0 R >>\nstartxref\n"+xref+"\n%%EOF\n";
