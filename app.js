@@ -213,8 +213,10 @@ function renderBills(){
  renderSpecialHistory(recorded);
  $("billHistory").querySelectorAll("[data-bill-month]").forEach(b=>b.onclick=()=>{if(billDraftDirty&&!confirm("Discard unsaved bill changes?"))return;openBillEditor(b.dataset.billMonth,true);});
 }
+function syncMobileBillMonth(){const sel=$("billMonthMobile"),m=$("billMonth").value;if(!m)return;const d=new Date(m+"-01T00:00:00Z");sel.replaceChildren();for(let i=-60;i<=60;i++){const v=new Date(d);v.setUTCMonth(v.getUTCMonth()+i);const key=v.toISOString().slice(0,7);sel.add(new Option(v.toLocaleDateString("en-US",{month:"long",year:"numeric",timeZone:"UTC"}),key));}sel.value=m;}
+$("billMonthMobile").onchange=()=>{$("billMonth").value=$("billMonthMobile").value;$("billMonth").onchange();syncMobileBillMonth();};
 function openBillEditor(month,editing){
- $("billMonth").value=month;
+ $("billMonth").value=month;syncMobileBillMonth();
  $("billDialogTitle").textContent=editing?"Edit Monthly Bill":"Add New Bill";
  loadBillDraft();
  $("billDialog").showModal();
@@ -233,7 +235,7 @@ $("addBillBtn").onclick=()=>{
  openBillEditor(month,false);
 };
 $("billMonth").onchange=()=>{if(billDraftDirty&&!confirm("Discard unsaved changes and switch month?")){$("billMonth").value=billLoadedMonth;return;}loadBillDraft();};
-$("monthlyBillForm").oninput=e=>{if(e.target.id!=="billMonth")billDraftDirty=true;updateBillTotals();};
+$("monthlyBillForm").oninput=e=>{if(!["billMonth","billMonthMobile"].includes(e.target.id))billDraftDirty=true;updateBillTotals();};
 $("monthlyBillForm").onsubmit=e=>{
  e.preventDefault();updateBillTotals();if($("saveMonthlyBill").disabled)return;
  if(billDraftRevision!==billFingerprint()){alert("Phone lines or charges changed while editing. Reload the month before saving.");loadBillDraft();return;}
