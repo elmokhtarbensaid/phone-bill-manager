@@ -259,9 +259,8 @@ function render(){
   const unassigned=data.lines.filter(l=>!data.people.some(p=>p.id===l.personId));
   if(unassigned.length)groups.push({id:"__unassigned__",name:"Unassigned",lines:unassigned});
   $("peopleList").innerHTML=groups.map(g=>{
-    const due=g.person?balance(g.id):null;
     const lines=g.lines.map(l=>`<div class="merged-line"><div><strong>${esc(l.number)}</strong>${l.note?'<small>'+esc(l.note)+'</small>':''}</div><div class="actions"><button class="secondary" onclick="editLine('${l.id}')">Edit</button><button class="danger" onclick="delLine('${l.id}')">Delete</button></div></div>`).join("");
-    return `<details class="owner-group merged-owner" data-owner="${esc(g.id)}" ${expandedOwners.has(g.id)?"open":""}><summary><div><strong>${esc(g.name)}</strong><small>${g.lines.length} line${g.lines.length===1?"":"s"}</small></div>${due===null?"":'<b class="'+(due>0?"balance-due":"balance-paid")+'">'+money(due)+' due</b>'}</summary><div class="owner-lines">${g.person?`<div class="merged-person-actions"><button class="secondary" onclick="editPerson('${g.id}')">Edit Person</button><button class="danger" onclick="delPerson('${g.id}')">Delete Person</button></div>`:""}${lines||'<p>No assigned phone lines.</p>'}</div></details>`;
+    return `<details class="owner-group merged-owner" data-owner="${esc(g.id)}" ${expandedOwners.has(g.id)?"open":""}><summary><div><strong>${esc(g.name)}</strong><small>${g.lines.length} line${g.lines.length===1?"":"s"}</small></div></summary><div class="owner-lines">${g.person?`<div class="merged-person-actions"><button class="secondary" onclick="editPerson('${g.id}')">Edit Person</button><button class="danger" onclick="delPerson('${g.id}')">Delete Person</button></div>`:""}${lines||'<p>No assigned phone lines.</p>'}</div></details>`;
   }).join("")||'<div class="empty">No people or phone lines yet.</div>';
 
 
