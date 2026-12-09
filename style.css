@@ -153,3 +153,5 @@ body>header .app-brand-logo{display:block;width:56px;height:56px;flex:0 0 56px;b
 body>header .app-brand-copy{min-width:0;}
 body>header .app-brand-copy p{font-size:12px;opacity:1;color:#c2c2c2;}
 @media(max-width:420px){body>header .app-brand{gap:10px;}body>header .app-brand-logo{width:48px;height:48px;flex-basis:48px;border-radius:11px;}}
+
+.shared-people.custom-split{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}.custom-split label{min-height:36px}.custom-split input.shared-custom{width:88px;min-width:0;margin-left:auto;padding:6px}.custom-split input.shared-custom[hidden]{display:none}
