@@ -174,3 +174,6 @@ body>header .app-brand-copy p{font-size:12px;opacity:1;color:#c2c2c2;}
 @media (hover:hover) and (pointer:fine){#transactionForm #transactionDate{display:block;cursor:pointer}#transactionForm #transactionDate::-webkit-calendar-picker-indicator{cursor:pointer;margin-left:auto}#transactionForm #transactionDate::-webkit-datetime-edit{display:inline-block}}
 
 @media (hover:hover) and (pointer:fine){#transactionForm #transactionDate{position:relative;padding-right:36px}#transactionForm #transactionDate::-webkit-calendar-picker-indicator{position:absolute;right:10px;top:50%;transform:translateY(-50%);margin:0;padding:0;cursor:pointer}}
+
+.tx-group .tx-chevron{width:8px;height:8px;box-sizing:content-box;border-right:2px solid var(--pbm-6d625d,#6d625d);border-bottom:2px solid var(--pbm-6d625d,#6d625d);transform:rotate(-45deg);margin-left:4px;margin-right:3px;flex-shrink:0}.tx-group[open] .tx-chevron{transform:rotate(45deg)}
+@media (hover:hover) and (pointer:fine){#transactionForm #transactionDate::-webkit-datetime-edit{display:inline-flex;align-items:center;height:37px;line-height:37px;vertical-align:middle}#transactionForm #transactionDate::-webkit-datetime-edit-fields-wrapper{padding:0;line-height:normal}}
