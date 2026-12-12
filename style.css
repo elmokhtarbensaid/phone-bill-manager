@@ -172,3 +172,5 @@ body>header .app-brand-copy p{font-size:12px;opacity:1;color:#c2c2c2;}
 #transactionForm #transactionDate{height:39px;font:inherit;line-height:normal;padding:0 10px;display:flex;align-items:center}#transactionForm #transactionDate::-webkit-date-and-time-value{height:37px;line-height:37px;margin:0;padding:0;text-align:left;font:inherit;line-height:37px}#transactionForm #transactionDate::-webkit-datetime-edit{display:inline-flex;align-items:center;height:37px;padding:0}
 
 @media (hover:hover) and (pointer:fine){#transactionForm #transactionDate{display:block;cursor:pointer}#transactionForm #transactionDate::-webkit-calendar-picker-indicator{cursor:pointer;margin-left:auto}#transactionForm #transactionDate::-webkit-datetime-edit{display:inline-block}}
+
+@media (hover:hover) and (pointer:fine){#transactionForm #transactionDate{position:relative;padding-right:36px}#transactionForm #transactionDate::-webkit-calendar-picker-indicator{position:absolute;right:10px;top:50%;transform:translateY(-50%);margin:0;padding:0;cursor:pointer}}
