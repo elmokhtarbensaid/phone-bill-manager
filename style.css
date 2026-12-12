@@ -166,3 +166,5 @@ body>header .app-brand-copy p{font-size:12px;opacity:1;color:#c2c2c2;}
 
 /* Keep native iOS date controls within the transaction form. */
 #transactionForm label{min-width:0}#transactionDate{display:block;box-sizing:border-box;width:100%;max-width:100%;min-width:0;-webkit-min-logical-width:0;margin-left:0;margin-right:0}#transactionDate::-webkit-date-and-time-value{min-width:0;text-align:center}
+
+#transactionForm>label{display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;overflow:hidden}#transactionForm #transactionDate{-webkit-appearance:none;appearance:none;display:block;width:100%;max-width:100%;min-width:0;-webkit-min-logical-width:0;box-sizing:border-box;height:44px;padding:0 10px;margin:6px 0 0;font-size:16px;line-height:normal;text-align:left}#transactionForm #transactionDate::-webkit-date-and-time-value{text-align:left;min-width:0;margin:0}#transactionForm #transactionDate::-webkit-datetime-edit{padding:0;min-width:0}
