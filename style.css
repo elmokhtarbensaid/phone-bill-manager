@@ -179,3 +179,5 @@ body>header .app-brand-copy p{font-size:12px;opacity:1;color:#c2c2c2;}
 @media (hover:hover) and (pointer:fine){#transactionForm #transactionDate::-webkit-datetime-edit{display:inline-flex;align-items:center;height:37px;line-height:37px;vertical-align:middle}#transactionForm #transactionDate::-webkit-datetime-edit-fields-wrapper{padding:0;line-height:normal}}
 
 .statement-config{width:min(540px,94vw);max-height:85dvh;overflow:auto;box-sizing:border-box}.statement-config fieldset{border:1px solid var(--pbm-e8dfda,#888);border-radius:10px;margin:8px 0;padding:10px}.statement-config .statement-check{display:flex;align-items:center;gap:10px;min-height:36px}.statement-config .statement-check input{width:20px;height:20px;flex:none;margin:0}.statement-config [name=line]{margin-left:18px}.statement-config .actions button,#exportStatementBtn{min-height:44px}.statement-config [hidden]{display:none!important}
+
+.statement-config fieldset.statement-locked{opacity:.4}.statement-config fieldset.statement-locked label,.statement-config fieldset.statement-locked input{cursor:not-allowed}.statement-config [data-all]:disabled{opacity:.4;cursor:not-allowed}
