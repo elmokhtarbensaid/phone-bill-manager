@@ -388,9 +388,8 @@ $("transactionDate").addEventListener("click",function(){if(window.matchMedia("(
 $("transactionForm").onsubmit=e=>{e.preventDefault();let [kind,id]=$("transactionTarget").value.split(":");if(kind!=="p"||!data.people.some(p=>p.id===id))return;const fields={personId:id,lineId:null,amount:Number($("transactionAmount").value),date:$("transactionDate").value,description:$("transactionDescription").value.trim()};if(editingTxId){const i=data.transactions.findIndex(t=>t.id===editingTxId);if(i<0){alert("Transaction no longer exists.");return;}const old=data.transactions[i],owner=old.personId||data.lines.find(l=>l.id===old.lineId)?.personId;if(owner===id){fields.personId=old.personId;fields.lineId=old.lineId;}data.transactions[i]={...old,...fields};}else data.transactions.push({id:uid(),...fields});editingTxId=null;$("transactionDialog").close();changed();};
 function delTx(id){if(confirm("Delete this transaction?")){data.transactions=data.transactions.filter(t=>t.id!==id);changed();}}
 document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>$(b.dataset.close).close());
-$("resetBtn").onclick=()=>{if(confirm("Reset displayed local data? Cloud data is not deleted. Reload to restore cloud data.")){data=structuredClone(DEFAULT);saveLocal();render();}};
-$("exportJsonBtn").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));a.download="phone-bill-manager.json";a.click();};
-$("importJsonBtn").onclick=()=>$("jsonFileInput").click();
+function exportJson(){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));a.download="phone-bill-manager.json";a.click();};
+$("jsonActions").onchange=()=>{const action=$("jsonActions").value;$("jsonActions").value="";if(action==="import")$("jsonFileInput").click();if(action==="export")exportJson();};
 $("jsonFileInput").onchange=async e=>{
   try{
     const file=e.target.files?.[0];
@@ -408,9 +407,7 @@ $("jsonFileInput").onchange=async e=>{
   }catch(x){console.error(x);alert("Could not import JSON: "+(x.message||"Invalid JSON file"));}
   e.target.value="";
 };
-$("openDbBtn").onclick=()=>alert("On iPhone, use Import JSON / Export JSON. On desktop, cloud sync is the recommended database.");
-$("saveDbBtn").onclick=()=>{saveLocal();if(user){scheduleSave();toast("Cloud save requested");}else toast("Saved locally");};
-$("accountBtn").onclick=()=>{$("authMessage").textContent=user?user.email:"";$("signOutBtn").style.display=user?"block":"none";$("authDialog").showModal();};
+$("accountBtn").onclick=()=>{$("authMessage").textContent=user?user.email:"";$("authDialog").showModal();};
 $("authForm").onsubmit=async e=>{e.preventDefault();try{await auth.signInWithEmailAndPassword($("authEmail").value,$("authPassword").value);$("authMessage").textContent="Signed in.";}catch(e){$("authMessage").textContent=e.message;}};
 $("signUpBtn").onclick=async()=>{try{await auth.createUserWithEmailAndPassword($("authEmail").value,$("authPassword").value);$("authMessage").textContent="Account created.";}catch(e){$("authMessage").textContent=e.message;}};
 $("signOutBtn").onclick=async()=>{if(dirty&&!(await saveCloud()))return;await auth.signOut();$("authDialog").close();};
@@ -423,8 +420,9 @@ async function saveCloud(){
  catch(e){console.error(e);$("accountStatus").textContent="Cloud sync: save failed — export JSON to protect changes";return false;}
 }
 function scheduleSave(){clearTimeout(timer);if(user){dirty=true;revision++;if(ready)timer=setTimeout(saveCloud,400);else $("accountStatus").textContent="Cloud sync: not ready — export JSON to protect changes";}}
-$("syncNowBtn").onclick=async()=>{if(!user||!ready){toast("Sign in and wait for cloud sync");return;}if(await saveCloud())toast("Saved to cloud");};
+$("syncNowBtn").onclick=async()=>{if(!user||!ready){toast("Sign in and wait for cloud sync");return;}saveLocal();if(await saveCloud())toast("Saved to cloud");};
 auth.onAuthStateChanged(u=>{
+ $("accountBtn").hidden=!!u;$("signOutBtn").hidden=!u;$("syncNowBtn").hidden=!u;if(u&&$("authDialog").open)$("authDialog").close();
  clearTimeout(timer);if(channel)channel();channel=null;user=u;ready=false;dirty=false;revision++;
  data=structuredClone(DEFAULT);
  try{const cached=JSON.parse(localStorage.getItem(u?"phoneBillManagerFirebase:"+u.uid:"phoneBillManagerFirebaseLocal")||"null");if(validData(cached))data=cached;}catch(e){console.error(e);}
