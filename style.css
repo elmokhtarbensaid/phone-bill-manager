@@ -228,3 +228,5 @@ html:not([data-theme=dark]) button:not(:disabled):active{transform:translateY(2p
 @media(hover:hover){html:not([data-theme=dark]) button:not(:disabled):hover{filter:brightness(1.04)}}
 @media(max-width:600px){html:not([data-theme=dark]) body{background-attachment:scroll}html:not([data-theme=dark]) .app-nav{background:linear-gradient(#fff,#f1eae4);box-shadow:0 -5px 18px #43332b20}}
 @media(prefers-reduced-motion:reduce){html:not([data-theme=dark]) button{transition:none}html:not([data-theme=dark]) button:not(:disabled):active{transform:none}}
+
+.bill-view-switch{display:flex;gap:8px;margin-bottom:16px}.bill-view-switch button[aria-pressed=true]{background:linear-gradient(#ffc18b,#d27a3e);color:#321b0d;border:1px solid #d38a51}.line-bill-stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.line-bill-note{font-size:12px}.line-bill-stats b{font-size:clamp(14px,3.8vw,24px)}#billLineSelect{max-width:460px}#billLineHistory .owner-group>summary>b{font-size:12px;white-space:nowrap}#billLineHistory .owner-group>summary{gap:8px}
