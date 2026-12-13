@@ -308,7 +308,30 @@ $("specialForm").onsubmit=e=>{
 };
 
 
+function renderLineBills(){
+ const select=$("billLineSelect"),old=select.value;
+ const lines=data.lines.slice().sort((a,b)=>(data.people.find(p=>p.id===a.personId)?.name||"Unassigned").localeCompare(data.people.find(p=>p.id===b.personId)?.name||"Unassigned")||a.number.localeCompare(b.number));
+ select.replaceChildren(...lines.map(l=>new Option([l.number,data.people.find(p=>p.id===l.personId)?.name||"Unassigned",deviceLabel(l)].filter(Boolean).join(" · "),l.id)));
+ if(lines.some(l=>l.id===old))select.value=old;
+ const l=lines.find(l=>l.id===select.value),out=$("billLineHistory");
+ if(!l){out.textContent="No phone lines yet.";return;}
+ const allocations=l.personId?buildPersonAllocations(l.personId).filter(a=>a.lineId===l.id):lineBreakdown(l.id);
+ const rows=allocations.map(a=>{const m=a.month,extras=[...specialParts(l,m),...sharedCharges(m).filter(x=>x.lines).flatMap(x=>splitCharge(x).filter(s=>s.id===l.id).map(s=>({title:x.title,amount:s.amount})))];const base=regularAmount(l,m),adjustment=extras.reduce((s,x)=>s+cents(x.amount),0)/100;return {...a,base,extras,adjustment,total:(cents(base)+cents(adjustment))/100};}).filter(a=>cents(a.base)||a.extras.some(x=>cents(x.amount))||cents(a.paid)||cents(a.balance)).reverse();
+ const sum=k=>rows.reduce((s,a)=>s+cents(a[k]),0)/100;
+ const fmt=n=>money(n);
+ const detail=(label,n)=>'<div class="summary-row"><span>'+esc(label)+'</span><b>'+fmt(n)+'</b></div>';
+ out.innerHTML='<div class="stats line-bill-stats">'+[["Total billed",sum("total")],["Settled",sum("paid")],["Outstanding",sum("balance")]].map(([label,n])=>'<div><span>'+label+'</span><b>'+fmt(n)+'</b></div>').join("")+'</div><p class="muted line-bill-note">Settled amounts follow the existing oldest-first payment allocation. Person-only adjustments are not assigned to individual lines.</p>'+rows.map(a=>'<details class="owner-group"><summary><strong>'+esc(txMonthLabel(a.month))+'</strong><span class="owner-count">'+fmt(a.total)+'</span><b class="'+(a.balance>0?"balance-due":"balance-paid")+'">'+(a.balance>0?fmt(a.balance)+" due":"Settled")+'</b></summary><div class="owner-lines">'+detail("Line charges",a.base)+a.extras.map(x=>detail(x.title||"Additional charge",x.amount)).join("")+detail("Total billed",a.total)+detail("Settled",a.paid)+detail("Outstanding",a.balance)+(a.applied||[]).map(x=>detail((x.credit?"Credit applied · ":"Payment applied · ")+x.date,x.amount)).join("")+'</div></details>').join("")+(!rows.length?'<p>No billing history for this line.</p>':"");
+}
+function switchBillView(byLine){
+ $("billHistory").hidden=byLine;$("billLinePanel").hidden=!byLine;
+ $("billsByMonth").setAttribute("aria-pressed",String(!byLine));$("billsByLine").setAttribute("aria-pressed",String(byLine));
+ if(byLine)renderLineBills();
+}
+$("billsByMonth").onclick=()=>switchBillView(false);
+$("billsByLine").onclick=()=>switchBillView(true);
+$("billLineSelect").onchange=renderLineBills;
 function renderBills(){
+ if(!$('billLinePanel').hidden)renderLineBills();
  if(!$("billMonth").value)$("billMonth").value=new Date().toISOString().slice(0,7);
  if(!billDraftDirty)loadBillDraft();else updateBillTotals();
  const recorded=[...new Set([...data.lines.flatMap(l=>Object.keys(l.monthlyAmounts||l.amounts||{})),...Object.keys(data.billCharges||{})])].sort().reverse();
