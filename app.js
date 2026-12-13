@@ -213,19 +213,20 @@ function sharedHistory(m){return sharedCharges(m).map(x=>'<div class="summary-ro
 
 function billFingerprint(){return JSON.stringify([data.lines.map(l=>[l.id,l.personId,l.number,l.monthlyAmounts||l.amounts||{},l.bill,l.specialCharges||{}]),data.billCharges||{},data.billReferences||{},data.billDescriptions||{},data.people]);}
 function updateBillTotals(){
- const shared=readSharedDraft();[...$("sharedRows").children].forEach((r,i)=>{const x=shared[i],allocation=chargeAllocation(x);r.querySelector(".shared-card-title").textContent=x.title||"New adjustment";r.querySelector(".shared-card-meta").textContent=(x.lines||x.people||[]).length+(x.lines?((x.lines.length===1)?" line":" lines"):((x.people||[]).length===1?" person":" people"))+((x.lines||x.people||[]).length>1?" · "+(Object.keys(x.customAmounts||{}).length?"Custom split":"Equal split"):"")+(allocation.error?" · Check allocation":"");const amount=r.querySelector(".shared-card-amount");amount.textContent=(x.amount>0?"+":"")+money(x.amount);amount.className="shared-card-amount "+(x.amount<0?"shared-credit":x.amount>0?"shared-debit":"");for(const field of r.querySelectorAll(".shared-custom")){const a=allocation.rows.find(a=>a.id===field.dataset.line);field.placeholder=a?String(a.amount.toFixed(2)):"Auto";}const warning=r.querySelector(".shared-preview");warning.textContent=allocation.error||"";warning.hidden=!allocation.error;});const net=shared.reduce((s,x)=>s+cents(x.amount||0),0);$("sharedNet").textContent=(net>0?"+":"")+money(net/100);$("sharedNet").className=net<0?"shared-credit":net>0?"shared-debit":"";const inputs=[...$("billShares").querySelectorAll("input")],allocated=inputs.reduce((s,i)=>s+cents(i.value||0),0)+shared.reduce((s,x)=>s+cents(x.amount||0),0),total=cents($("billTotal").value||0),remaining=total-allocated-cents($("previousBalance").value||0);
+ const shared=readSharedDraft();[...$("sharedRows").children].forEach((r,i)=>{const x=shared[i],allocation=chargeAllocation(x);r.querySelector(".shared-card-title").textContent=x.title||"New adjustment";r.querySelector(".shared-card-meta").textContent=(x.lines||x.people||[]).length+(x.lines?((x.lines.length===1)?" line":" lines"):((x.people||[]).length===1?" person":" people"))+((x.lines||x.people||[]).length>1?" · "+(Object.keys(x.customAmounts||{}).length?"Custom split":"Equal split"):"")+(allocation.error?" · Check allocation":"");const amount=r.querySelector(".shared-card-amount");amount.textContent=(x.amount>0?"+":"")+money(x.amount);amount.className="shared-card-amount "+(x.amount<0?"shared-credit":x.amount>0?"shared-debit":"");for(const field of r.querySelectorAll(".shared-custom")){const a=allocation.rows.find(a=>a.id===field.dataset.line);field.placeholder=a?String(a.amount.toFixed(2)):"Auto";}const warning=r.querySelector(".shared-preview");warning.textContent=allocation.error||"";warning.hidden=!allocation.error;});const net=shared.reduce((s,x)=>s+cents(x.amount||0),0);$("sharedNet").textContent=(net>0?"+":"")+money(net/100);$("sharedNet").className=net<0?"shared-credit":net>0?"shared-debit":"";const inputs=[...$("billShares").querySelectorAll("input")],allocated=inputs.reduce((s,i)=>s+cents(i.value||0),0)+[...$("billExtraRows").querySelectorAll("input")].reduce((s,i)=>s+cents(i.value||0),0)+shared.reduce((s,x)=>s+cents(x.amount||0),0),total=cents($("billTotal").value||0),remaining=total-allocated-cents($("previousBalance").value||0);
  $("billAllocated").textContent=money((allocated+cents($("previousBalance").value||0))/100);$("billRemaining").textContent=money(remaining/100);$("billRemaining").className=remaining===0?"balance-paid":"balance-due";
  $("saveMonthlyBill").disabled=!inputs.length||!$("billMonth").value||$("billTotal").value===""||!$("billTotal").validity.valid||inputs.some(i=>!i.validity.valid)||shared.some(x=>!x.title||!(x.lines||x.people||[]).length||!Number.isFinite(x.amount)||x.amount===0||chargeAllocation(x).error)||!$("monthlyBillForm").checkValidity()||remaining!==0||(user&&!ready);
 }
 function standaloneSpecialBill(m){return data.lines.some(l=>specialAmount(l,m)>0)&&!data.lines.some(l=>regularAmount(l,m)!==0)&&!sharedCharges(m).length&&!Number((data.billReferences||{})[m]||0);}
 function loadBillDraft(){
  const m=$("billMonth").value;billLoadedMonth=m;billDraftDirty=false;billDraftRevision=billFingerprint();$("billDescription").value=(data.billDescriptions||{})[m]||(data.lines.some(l=>lineAmount(l,m)!==0)||sharedCharges(m).length?billDescription(m):"Verizon bill");
- const standalone=standaloneSpecialBill(m);$("billSpecialNote").textContent=standalone?"Previous carrier or other standalone charges.":data.lines.some(l=>specialAmount(l,m)>0)?"Device taxes and other special charges are preserved separately and are not included in this editor’s Verizon total.":"";
+ const standalone=standaloneSpecialBill(m);$("billSpecialNote").textContent="";
  const lines=data.lines.slice().sort((a,b)=>(data.people.find(p=>p.id===a.personId)?.name||"Unassigned").localeCompare(data.people.find(p=>p.id===b.personId)?.name||"Unassigned")||a.number.localeCompare(b.number));
  $("billShares").innerHTML=lines.map(l=>'<label class="bill-share"><span><strong>'+esc(l.number)+'</strong><small>'+esc(data.people.find(p=>p.id===l.personId)?.name||"Unassigned")+'</small></span><input aria-label="Share for '+esc(l.number)+'" data-line="'+esc(l.id)+'" type="number" min="0" step="0.01" required value="'+(standalone?lineAmount(l,m):regularAmount(l,m)).toFixed(2)+'"></label>').join("")||'<p>Add phone lines first.</p>';
+ $("billExtraRows").innerHTML=standalone?"":lines.flatMap(l=>specialParts(l,m).map((p,j)=>'<label class="bill-share"><span><strong>'+esc(l.number)+'</strong><small>'+esc(p.title)+'</small></span><input type="number" min="0" step="0.01" required data-line="'+esc(l.id)+'" data-part="'+j+'" value="'+Number(p.amount).toFixed(2)+'"></label>')).join("");$("billExtraSection").hidden=!$("billExtraRows").children.length;
  $("sharedRows").replaceChildren();sharedCharges(m).forEach(x=>addSharedRow(x));$("previousBalance").value=(data.billReferences||{})[m]??"";
  const existing=sharedCharges(m).length>0||lines.some(l=>Object.prototype.hasOwnProperty.call(l.monthlyAmounts||l.amounts||{},m));
- $("billTotal").value=existing?(lines.reduce((s,l)=>s+cents(standalone?lineAmount(l,m):regularAmount(l,m)),0)+cents(sharedTotal(m))+cents((data.billReferences||{})[m]||0))/100:"";
+ $("billTotal").value=existing?(lines.reduce((s,l)=>s+cents(lineAmount(l,m)),0)+cents(sharedTotal(m))+cents((data.billReferences||{})[m]||0))/100:"";
  $("billNotice").textContent=existing?"Existing charges loaded. Saving replaces this month’s charges, rather than adding them again.":"Enter the bill total and each line’s share.";
  updateBillTotals();
 }
@@ -235,27 +236,18 @@ function specialAmount(l,m){return specialParts(l,m).reduce((s,x)=>s+Number(x.am
 function regularAmount(l,m){return Math.round((lineAmount(l,m)-specialAmount(l,m))*100)/100;}
 function specialDue(row){const l=data.lines.find(x=>x.id===row.lineId);return l?Math.max(0,specialAmount(l,row.month)-row.paid):0;}
 
-function moveBillingMonth(from,kind){
+function moveBillingMonth(from){
  if(user&&!ready)return;
  if(billDraftDirty){alert("Save or discard your current bill edits first.");return;}
- const to=prompt("Move "+(kind==="regular"?"Verizon bill":"special charges")+" from "+from+" to which month? (YYYY-MM)",from);
+ const to=prompt("Move entire bill from "+from+" to which month? (YYYY-MM)",from);
  if(to===null||to===from)return;
- if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(to)){alert("Enter a valid month in YYYY-MM format.");return;}
- if(data.lines.some(l=>Number(l.bill||0)!==0)){alert("Legacy recurring charges must be converted to explicit monthly amounts before moving a bill.");return;}
- if(kind==="regular"&&(data.lines.some(l=>cents(regularAmount(l,to))!==0)||sharedCharges(to).length)){alert("A Verizon bill already exists in "+to+". Nothing was changed.");return;}
- if(!confirm("Move "+(kind==="regular"?"the Verizon bill and its additional charges":"all special charges for this month (existing destination special charges will be retained)")+" from "+from+" to "+to+"? Payment dates will not change."))return;
+ if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(to)){alert("Enter a valid month.");return;}
+ if(data.lines.some(l=>Number(l.bill||0)!==0)){alert("Convert legacy recurring charges first.");return;}
+ if(data.lines.some(l=>cents(lineAmount(l,to))!==0||specialParts(l,to).length)||sharedCharges(to).length||Number((data.billReferences||{})[to]||0)){alert("A bill already exists in "+to+". Nothing was changed.");return;}
+ if(!confirm("Move the entire bill, including all special charges, to "+to+"? Payment dates will not change."))return;
  const next=structuredClone(data);
- for(const l of next.lines){
- const original=data.lines.find(x=>x.id===l.id);
- const amount=kind==="regular"?regularAmount(original,from):specialAmount(original,from);
- if(!amount)continue;
- l.monthlyAmounts={...(l.monthlyAmounts||l.amounts||{})};
- l.monthlyAmounts[from]=(cents(lineAmount(original,from))-cents(amount))/100;
- l.monthlyAmounts[to]=(cents(lineAmount(original,to))+cents(amount))/100;
- if(kind==="special"){l.specialCharges={...(l.specialCharges||{})};l.specialCharges[to]=[...(l.specialCharges[to]||[]),...(l.specialCharges[from]||[])];delete l.specialCharges[from];}
- }
- if(kind==="regular"){next.billReferences={...(next.billReferences||{})};if(Object.hasOwn(next.billReferences,from)){next.billReferences[to]=next.billReferences[from];delete next.billReferences[from];}next.billCharges={...(next.billCharges||{})};if(next.billCharges[from]){next.billCharges[to]=next.billCharges[from];delete next.billCharges[from];}}
- if(next.billDescriptions?.[from]&&!next.lines.some(l=>lineAmount(l,from)!==0)&&!(next.billCharges||{})[from]?.length){if(!next.billDescriptions[to])next.billDescriptions[to]=next.billDescriptions[from];delete next.billDescriptions[from];}
+ for(const l of next.lines){l.monthlyAmounts={...(l.monthlyAmounts||l.amounts||{})};if(Object.hasOwn(l.monthlyAmounts,from)){l.monthlyAmounts[to]=l.monthlyAmounts[from];delete l.monthlyAmounts[from];}if(l.specialCharges&&Object.hasOwn(l.specialCharges,from)){l.specialCharges[to]=l.specialCharges[from];delete l.specialCharges[from];}}
+ for(const k of ["billReferences","billCharges","billDescriptions"]){if(next[k]&&Object.hasOwn(next[k],from)){next[k][to]=next[k][from];delete next[k][from];}}
  data=next;$("billMonth").value=to;billDraftDirty=false;changed();toast("Billing month updated");
 }
 
@@ -292,9 +284,9 @@ function renderSpecialHistory(recorded){
  const regularBody=groupedRegular(m,ownerOpen)+((data.billReferences||{})[m]?'<div class="summary-row"><span>Previous statement balance (not charged again)</span><b>'+money(data.billReferences[m])+'</b></div>':"") ;
  const specialBody=groupedSpecial(m);
  const section=(label,total,body,key)=>'<details class="owner-group" data-special-key="'+esc(key)+'" '+(specialOpen.has(key)?"open":"")+'><summary><strong>'+esc(label)+'</strong><span class="owner-count">'+money(total)+'</span></summary><div class="owner-lines">'+body+'</div></details>';
- return '<details class="owner-group" data-month="'+esc(m)+'" '+(open.has(m)?"open":"")+'><summary class="bill-month-summary"><strong>'+esc(month)+'</strong><span class="bill-description">'+esc(description)+'</span><span class="owner-count">'+money(regular+special)+'</span></summary><div class="owner-lines">'+(hasRegular?(special?section("Verizon bill",regular,regularBody,m+":regular"):regularBody):"")+(special?(hasRegular?section(specialLabel,special,specialBody,m+":special"):specialBody): "")+'<div class="bill-month-actions"><button type="button" class="secondary" data-bill-month="'+esc(m)+'">Edit bill</button>'+(hasRegular?'<button type="button" class="secondary" data-move-regular="'+esc(m)+'">Change billing month</button><button type="button" class="secondary" data-classify="'+esc(m)+'">'+(special?"Edit device / special charges":"Classify special charges")+'</button>':"")+(special?'<button type="button" class="secondary" data-move-special="'+esc(m)+'">Change charge month</button>':"")+'</div></div></details>';
+ return '<details class="owner-group" data-month="'+esc(m)+'" '+(open.has(m)?"open":"")+'><summary class="bill-month-summary"><strong>'+esc(month)+'</strong><span class="bill-description">'+esc(description)+'</span><span class="owner-count">'+money(regular+special)+'</span></summary><div class="owner-lines">'+(hasRegular?(special?section("Verizon bill",regular,regularBody,m+":regular"):regularBody):"")+(special?(hasRegular?section(specialLabel,special,specialBody,m+":special"):specialBody): "")+'<div class="bill-month-actions"><button type="button" class="secondary" data-bill-month="'+esc(m)+'">Edit bill</button><button type="button" class="secondary" data-move-regular="'+esc(m)+'">Change billing month</button>'+'</div></div></details>';
  }).join("")||'<p>No monthly bills yet.</p>';
- document.querySelectorAll("[data-move-regular]").forEach(b=>b.onclick=()=>moveBillingMonth(b.dataset.moveRegular,"regular"));
+ document.querySelectorAll("[data-move-regular]").forEach(b=>b.onclick=()=>moveBillingMonth(b.dataset.moveRegular));
  document.querySelectorAll("[data-move-special]").forEach(b=>b.onclick=()=>moveBillingMonth(b.dataset.moveSpecial,"special"));
  document.querySelectorAll("[data-classify]").forEach(b=>b.onclick=()=>openSpecial(b.dataset.classify));
 }
@@ -352,6 +344,7 @@ $("monthlyBillForm").onsubmit=e=>{
  const inputs=[...$("billShares").querySelectorAll("input")];
  if(data.lines.some(l=>Object.prototype.hasOwnProperty.call(l.monthlyAmounts||l.amounts||{},m))&&!confirm("Replace existing charges for "+m+"? Payments will remain unchanged."))return;
  const standalone=standaloneSpecialBill(m);
+ for(const i of $("billExtraRows").querySelectorAll("input")){const l=data.lines.find(l=>l.id===i.dataset.line);l.specialCharges[m][Number(i.dataset.part)].amount=cents(i.value)/100;}
  for(const i of inputs){const l=data.lines.find(l=>l.id===i.dataset.line),amount=cents(i.value)/100;if(standalone){const parts=specialParts(l,m);if(cents(amount)!==cents(specialAmount(l,m))){l.specialCharges={...(l.specialCharges||{})};if(amount){const old=cents(specialAmount(l,m));let left=cents(amount);l.specialCharges[m]=parts.length&&old?parts.map((p,j)=>{const n=j===parts.length-1?left:Math.round(cents(amount)*cents(p.amount)/old);left-=n;return {...p,amount:n/100};}):[{title:$("billDescription").value.trim()||"Previous carrier",amount}];}else delete l.specialCharges[m];}l.monthlyAmounts={...(l.monthlyAmounts||l.amounts||{}),[m]:amount};}else l.monthlyAmounts={...(l.monthlyAmounts||l.amounts||{}),[m]:amount+specialAmount(l,m)};}
  data.billDescriptions={...(data.billDescriptions||{}),[m]:$("billDescription").value.trim()};data.billCharges={...(data.billCharges||{}),[m]:readSharedDraft()};data.billReferences={...(data.billReferences||{}),[m]:Number($("previousBalance").value||0)};billDraftDirty=false;$("billDialog").close();changed();toast("Monthly bill saved");
 };
