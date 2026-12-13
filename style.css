@@ -183,3 +183,5 @@ body>header .app-brand-copy p{font-size:12px;opacity:1;color:#c2c2c2;}
 .statement-config fieldset.statement-locked{opacity:.4}.statement-config fieldset.statement-locked label,.statement-config fieldset.statement-locked input{cursor:not-allowed}.statement-config [data-all]:disabled{opacity:.4;cursor:not-allowed}
 
 .bill-month-summary .bill-description{flex:1;min-width:0;font-size:.82rem;opacity:.75;text-align:center;overflow-wrap:anywhere}.bill-month-summary>strong,.bill-month-summary>.owner-count{flex-shrink:0}.bill-month-summary{gap:8px}
+
+.bill-month-actions{display:flex;flex-wrap:wrap;justify-content:flex-start;align-items:center;gap:8px;margin-top:8px}.bill-month-actions button{margin:0}
