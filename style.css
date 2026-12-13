@@ -208,3 +208,23 @@ html[data-theme=dark] .progress-track{background:#19191e;box-shadow:inset 0 2px 
 html[data-theme=dark] .theme-toggle input:checked+.theme-track{background:#c77b43}
 @media(max-width:600px){html[data-theme=dark] .app-nav{background:linear-gradient(#303038,#1e1e24);box-shadow:0 -5px 18px #0006}html[data-theme=dark] body{background-attachment:scroll}}
 @media(prefers-reduced-motion:reduce){html[data-theme=dark] button{transition:none}html[data-theme=dark] button:not(:disabled):active{transform:none}}
+
+/* Settings dropdown and light 3D theme */
+#jsonActions{width:auto;min-width:100px;margin:0;font-weight:600;cursor:pointer;padding:9px 30px 9px 13px}
+html:not([data-theme=dark]) body{min-height:100vh;background:radial-gradient(ellipse at 95% 8%,#efb98b66,transparent 46%),radial-gradient(ellipse at 5% 45%,#c4cfe666,transparent 52%),linear-gradient(135deg,transparent 72%,#ffffff55 72%,#ffffff55 83%,transparent 83%),linear-gradient(145deg,#f8f8fb,#e4e5eb 55%,#f4e5d9);background-attachment:fixed}
+html:not([data-theme=dark]) body>header{background:linear-gradient(155deg,#414149,#24242b);box-shadow:0 5px 16px #29232b35,inset 0 1px #ffffff35}
+html:not([data-theme=dark]) :is(article,.stats>div){background:linear-gradient(150deg,#fff,#f5f3f1);border-color:#d9d4d1;box-shadow:0 8px 20px #43332b20,0 2px 4px #43332b12,inset 0 1px #fff}
+html:not([data-theme=dark]) :is(.owner-group,.balance-card,.shared-entry,.tx-group,.person-item,.bill-modal-section){background:linear-gradient(150deg,#fff,#f1efed);border-color:#ddd6d0;box-shadow:0 3px 7px #43332b18,inset 0 1px #fff}
+html:not([data-theme=dark]) :is(#billHistory,#specialHistory) .owner-group .owner-group,html:not([data-theme=dark]) #outstandingList .dashboard-owner,html:not([data-theme=dark]) #peopleList .merged-owner{background:linear-gradient(150deg,#fff9f2,#f2e8df)}
+html:not([data-theme=dark]) :is(#billHistory,#specialHistory) .owner-group .owner-group .owner-group{background:linear-gradient(150deg,#fff,#f5f1ed)}
+html:not([data-theme=dark]) button:not(.danger):not(.secondary):not([data-tab]),html:not([data-theme=dark]) .app-nav button[aria-pressed=true]{background:linear-gradient(#ffc18b,#d27a3e);color:#321b0d;border:1px solid #d38a51;box-shadow:0 3px 5px #69401e35,inset 0 1px #ffffffaa}
+html:not([data-theme=dark]) button.secondary,html:not([data-theme=dark]) #jsonActions{background:linear-gradient(#fff8ef,#efdfcf);color:#853600;border:1px solid #d7bda5;box-shadow:0 3px 5px #69401e20,inset 0 1px #fff}
+html:not([data-theme=dark]) button.danger{background:linear-gradient(#d95b5b,#b52d2d);box-shadow:0 3px 5px #6a232333}
+html:not([data-theme=dark]) :is(input,select,textarea){box-shadow:inset 0 2px 4px #43332b12}
+html:not([data-theme=dark]) dialog{background:linear-gradient(150deg,#fff,#f2efed);border:1px solid #d8cfc8;box-shadow:0 25px 70px #0005,inset 0 1px #fff}
+html:not([data-theme=dark]) #billDialog :is(.bill-modal-header,.bill-modal-footer){background:linear-gradient(150deg,#fff,#f1eae4)}
+html:not([data-theme=dark]) button{transition:transform .12s,box-shadow .12s,filter .12s}
+html:not([data-theme=dark]) button:not(:disabled):active{transform:translateY(2px);box-shadow:inset 0 2px 5px #0002}
+@media(hover:hover){html:not([data-theme=dark]) button:not(:disabled):hover{filter:brightness(1.04)}}
+@media(max-width:600px){html:not([data-theme=dark]) body{background-attachment:scroll}html:not([data-theme=dark]) .app-nav{background:linear-gradient(#fff,#f1eae4);box-shadow:0 -5px 18px #43332b20}}
+@media(prefers-reduced-motion:reduce){html:not([data-theme=dark]) button{transition:none}html:not([data-theme=dark]) button:not(:disabled):active{transform:none}}
