@@ -64,20 +64,6 @@ function breakdown(personId){
     return {month:m,billed,paid,balance:rows.reduce((s,x)=>s+x.balance,0)};
   });
 }
-function balance(id){return breakdown(id).reduce((s,x)=>s+x.balance,0);}
-function lineDue(id){
-  const line=data.lines.find(l=>l.id===id);
-  if(!line)return 0;
-  if(line.personId){
-    return buildPersonAllocations(line.personId).filter(x=>x.lineId===id).reduce((s,x)=>s+x.balance,0);
-  }
-  return lineBreakdown(id).reduce((s,x)=>s+x.balance,0);
-}
-function totalDue(){
-  return data.people.reduce((s,p)=>s+balance(p.id),0)+data.lines.filter(l=>!l.personId).reduce((s,l)=>s+lineDue(l.id),0);
-}
-
-
 function setOptions(el,items,first){const old=el.value;el.replaceChildren(new Option(first,""),...items.map(([v,l])=>new Option(l,v)));if([...el.options].some(o=>o.value===old))el.value=old;}
 function renderOverview(){
  const select=$("overviewMonth");setOptions(select,months().slice().reverse().map(m=>[m,m]),"All Time");const m=select.value;
@@ -199,7 +185,6 @@ function chargeAllocation(x){
  return {rows:ids.map(id=>({id,amount:Object.hasOwn(fixed,id)?cents(fixed[id])/100:sign*(Math.floor(abs/auto.length)+(auto.indexOf(id)<abs%auto.length?1:0))/100}))};
 }
 function splitCharge(x){return chargeAllocation(x).rows;}
-function sharedFor(m,id){return sharedCharges(m).reduce((sum,x)=>sum+splitCharge(x).filter(a=>x.lines?data.lines.find(l=>l.id===a.id)?.personId===id:a.id===id).reduce((s,a)=>s+a.amount,0),0);}
 function sharedLabel(x,id){if(x.lines){const l=data.lines.find(l=>l.id===id);return l?l.number+" · "+(data.people.find(p=>p.id===l.personId)?.name||"Unassigned"):"Unknown line";}return data.people.find(p=>p.id===id)?.name||"Unknown";}
 function sharedTotal(m){return sharedCharges(m).reduce((s,x)=>s+Number(x.amount),0);}
 function readSharedDraft(){return [...$("sharedRows").children].map(r=>({title:r.querySelector(".shared-title").value.trim(),amount:Number(r.querySelector(".shared-amount").value),[r.dataset.mode==="people"?"people":"lines"]:[...r.querySelectorAll(".shared-people input:checked")].map(i=>i.value),customAmounts:Object.fromEntries([...r.querySelectorAll(".shared-custom")].filter(i=>!i.disabled&&i.value!=="").map(i=>[i.dataset.line,Number(i.value)]))}));}
@@ -209,7 +194,6 @@ function addSharedRow(x={title:"",amount:"",lines:[]},expanded=false){
  if(!x.lines){const convert=document.createElement("button");convert.type="button";convert.className="secondary";convert.textContent="Switch to line split";convert.onclick=()=>{const draft=readSharedDraft()[[...$("sharedRows").children].indexOf(r)];r.remove();addSharedRow({title:draft.title,amount:draft.amount,lines:[]},true);billDraftDirty=true;updateBillTotals();};r.append(convert);}if(x.lines){r.querySelector(".shared-people").classList.add("custom-split");for(const label of r.querySelectorAll(".shared-people label")){const check=label.querySelector("input");const field=document.createElement("input");field.type="number";field.step="0.01";field.className="shared-custom";field.dataset.line=check.value;field.placeholder="Auto";field.setAttribute("aria-label","Custom amount for "+label.textContent);field.value=x.customAmounts?.[check.value]??"";field.disabled=!check.checked;field.hidden=!check.checked;check.addEventListener("input",()=>{field.disabled=!check.checked;field.hidden=!check.checked;});label.append(field);}const hint=document.createElement("small");hint.textContent="Optional signed amounts (+ or −). Blank fields split the signed remainder equally.";r.querySelector(".shared-people").after(hint);}r.querySelector("button").onclick=()=>{r.remove();billDraftDirty=true;updateBillTotals();};const body=document.createElement("div");body.className="shared-card-body";while(r.firstChild)body.append(r.firstChild);const summary=document.createElement("summary");summary.className="shared-card-summary";summary.innerHTML='<span class="shared-card-copy"><strong class="shared-card-title"></strong><small class="shared-card-meta"></small></span><b class="shared-card-amount"></b><span class="shared-card-arrow" aria-hidden="true"></span>';r.append(summary,body);$("sharedRows").append(r);
 }
 $("addSharedBtn").onclick=()=>{addSharedRow(undefined,true);billDraftDirty=true;updateBillTotals();};
-function sharedHistory(m){return sharedCharges(m).map(x=>'<div class="summary-row"><span><strong>'+esc(x.title)+'</strong><small>'+splitCharge(x).map(a=>esc(sharedLabel(x,a.id))+' '+money(a.amount)).join(" · ")+'</small></span><b>'+money(x.amount)+'</b></div>').join("");}
 
 function billFingerprint(){return JSON.stringify([data.lines.map(l=>[l.id,l.personId,l.number,l.monthlyAmounts||l.amounts||{},l.bill,l.specialCharges||{}]),data.billCharges||{},data.billReferences||{},data.billDescriptions||{},data.people]);}
 function updateBillTotals(){
@@ -288,26 +272,7 @@ function renderSpecialHistory(recorded){
  return '<details class="owner-group" data-month="'+esc(m)+'" '+(open.has(m)?"open":"")+'><summary class="bill-month-summary"><strong>'+esc(month)+'</strong><span class="bill-description">'+esc(description)+'</span><span class="owner-count">'+money(regular+special)+'</span></summary><div class="owner-lines">'+(hasRegular?(special?section("Verizon bill",regular,regularBody,m+":regular"):regularBody):"")+(special?(hasRegular?section(specialLabel,special,specialBody,m+":special"):specialBody): "")+'<div class="bill-month-actions"><button type="button" class="secondary" data-bill-month="'+esc(m)+'">Edit bill</button><button type="button" class="secondary" data-move-regular="'+esc(m)+'">Change billing month</button>'+'</div></div></details>';
  }).join("")||'<p>No monthly bills yet.</p>';
  document.querySelectorAll("[data-move-regular]").forEach(b=>b.onclick=()=>moveBillingMonth(b.dataset.moveRegular));
- document.querySelectorAll("[data-move-special]").forEach(b=>b.onclick=()=>moveBillingMonth(b.dataset.moveSpecial,"special"));
- document.querySelectorAll("[data-classify]").forEach(b=>b.onclick=()=>openSpecial(b.dataset.classify));
 }
-let specialRevision="",specialBillEdit=false;
-function openSpecial(m,editingBill=false){
- specialBillEdit=editingBill;$("specialDialogTitle").textContent=editingBill?"Edit Bill":"Separate special charges";$("specialHelp").textContent=editingBill?"Edit the bill description and individual line charges. Payments remain unchanged.":"Enter the portion of each existing line charge that is not a Verizon bill. Combined charges and payments stay unchanged.";$("specialDescriptionWrap").hidden=!editingBill;$("specialBillDescription").value=billDescription(m);$("saveSpecial").textContent=editingBill?"Save Bill":"Save classification";
- $("specialMonth").value=m;specialRevision=billFingerprint();
- $("specialRows").innerHTML=data.lines.map(l=>'<div class="special-line" data-id="'+esc(l.id)+'"><strong>'+esc(l.number)+' · '+esc(data.people.find(p=>p.id===l.personId)?.name||"Unassigned")+'</strong><small>Existing combined charge: '+money(lineAmount(l,m))+'</small><label>Description<input class="special-title" value="'+esc(specialParts(l,m)[0]?.title||"")+'" placeholder="e.g. Previous provider balance"></label><label>Special amount<input class="special-value" type="number" min="0" '+(editingBill?'':'max="'+Math.max(0,lineAmount(l,m))+'"')+' step="0.01" required value="'+specialAmount(l,m).toFixed(2)+'"></label></div>').join("");
- $("specialDialog").showModal();
-}
-$("specialForm").onsubmit=e=>{
- e.preventDefault();if(user&&!ready)return;if(specialRevision!==billFingerprint()){alert("Charges changed. Reopen this dialog.");$("specialDialog").close();return;}
- const m=$("specialMonth").value,rows=[...$("specialRows").querySelectorAll(".special-line")];
- if(rows.some(r=>Number(r.querySelector(".special-value").value)>0&&!r.querySelector(".special-title").value.trim())){alert("Enter a description for each special charge.");return;}
- for(const r of rows){const l=data.lines.find(x=>x.id===r.dataset.id),amount=Number(r.querySelector(".special-value").value),title=r.querySelector(".special-title").value.trim();l.specialCharges={...(l.specialCharges||{})};if(specialBillEdit){l.monthlyAmounts={...(l.monthlyAmounts||l.amounts||{}),[m]:(cents(lineAmount(l,m))-cents(specialAmount(l,m))+cents(amount))/100};}if(amount)l.specialCharges[m]=[{title,amount}];else delete l.specialCharges[m];}
- if(specialBillEdit)data.billDescriptions={...(data.billDescriptions||{}),[m]:$("specialBillDescription").value.trim()};
- $("specialDialog").close();changed();
-};
-
-
 let selectedBillLines=null;
 function renderLineBills(){
  const lines=data.lines.slice().sort((a,b)=>(data.people.find(p=>p.id===a.personId)?.name||"Unassigned").localeCompare(data.people.find(p=>p.id===b.personId)?.name||"Unassigned")||a.number.localeCompare(b.number));
@@ -317,9 +282,10 @@ function renderLineBills(){
  $("billLineOptions").innerHTML=lines.map(l=>'<label class="bill-line-option"><input type="checkbox" value="'+esc(l.id)+'" '+(selectedBillLines?.has(l.id)?"checked":"")+'><span><strong>'+esc(l.number)+'</strong><small>'+esc([data.people.find(p=>p.id===l.personId)?.name||"Unassigned",deviceLabel(l)].filter(Boolean).join(" · "))+'</small></span></label>').join("");
  $("billLineOptions").querySelectorAll("input").forEach(i=>i.onchange=()=>{if(i.checked)selectedBillLines.add(i.value);else selectedBillLines.delete(i.value);renderLineBills();});
  if(!selected.length){out.textContent=lines.length?"Select one or more phone lines to view bills.":"No phone lines yet.";return;}
- const grouped=new Map();
+ const grouped=new Map(),byPerson=new Map();
  for(const l of selected){
- const allocations=l.personId?buildPersonAllocations(l.personId).filter(a=>a.lineId===l.id):lineBreakdown(l.id);
+ if(l.personId&&!byPerson.has(l.personId))byPerson.set(l.personId,buildPersonAllocations(l.personId));
+ const allocations=l.personId?byPerson.get(l.personId).filter(a=>a.lineId===l.id):lineBreakdown(l.id);
  for(const a of allocations){const m=a.month,extras=[...specialParts(l,m),...sharedCharges(m).filter(x=>x.lines).flatMap(x=>splitCharge(x).filter(s=>s.id===l.id).map(s=>({title:x.title,amount:s.amount})))],base=regularAmount(l,m);
  if(!cents(base)&&!extras.some(x=>cents(x.amount))&&!cents(a.paid)&&!cents(a.balance))continue;
  if(!grouped.has(m))grouped.set(m,{month:m,base:0,total:0,paid:0,balance:0,extras:[],applied:[]});
