@@ -211,14 +211,14 @@ function addSharedRow(x={title:"",amount:"",lines:[]},expanded=false){
 $("addSharedBtn").onclick=()=>{addSharedRow(undefined,true);billDraftDirty=true;updateBillTotals();};
 function sharedHistory(m){return sharedCharges(m).map(x=>'<div class="summary-row"><span><strong>'+esc(x.title)+'</strong><small>'+splitCharge(x).map(a=>esc(sharedLabel(x,a.id))+' '+money(a.amount)).join(" · ")+'</small></span><b>'+money(x.amount)+'</b></div>').join("");}
 
-function billFingerprint(){return JSON.stringify([data.lines.map(l=>[l.id,l.personId,l.number,l.monthlyAmounts||l.amounts||{},l.bill,l.specialCharges||{}]),data.billCharges||{},data.billReferences||{},data.people]);}
+function billFingerprint(){return JSON.stringify([data.lines.map(l=>[l.id,l.personId,l.number,l.monthlyAmounts||l.amounts||{},l.bill,l.specialCharges||{}]),data.billCharges||{},data.billReferences||{},data.billDescriptions||{},data.people]);}
 function updateBillTotals(){
  const shared=readSharedDraft();[...$("sharedRows").children].forEach((r,i)=>{const x=shared[i],allocation=chargeAllocation(x);r.querySelector(".shared-card-title").textContent=x.title||"New adjustment";r.querySelector(".shared-card-meta").textContent=(x.lines||x.people||[]).length+(x.lines?((x.lines.length===1)?" line":" lines"):((x.people||[]).length===1?" person":" people"))+((x.lines||x.people||[]).length>1?" · "+(Object.keys(x.customAmounts||{}).length?"Custom split":"Equal split"):"")+(allocation.error?" · Check allocation":"");const amount=r.querySelector(".shared-card-amount");amount.textContent=(x.amount>0?"+":"")+money(x.amount);amount.className="shared-card-amount "+(x.amount<0?"shared-credit":x.amount>0?"shared-debit":"");for(const field of r.querySelectorAll(".shared-custom")){const a=allocation.rows.find(a=>a.id===field.dataset.line);field.placeholder=a?String(a.amount.toFixed(2)):"Auto";}const warning=r.querySelector(".shared-preview");warning.textContent=allocation.error||"";warning.hidden=!allocation.error;});const net=shared.reduce((s,x)=>s+cents(x.amount||0),0);$("sharedNet").textContent=(net>0?"+":"")+money(net/100);$("sharedNet").className=net<0?"shared-credit":net>0?"shared-debit":"";const inputs=[...$("billShares").querySelectorAll("input")],allocated=inputs.reduce((s,i)=>s+cents(i.value||0),0)+shared.reduce((s,x)=>s+cents(x.amount||0),0),total=cents($("billTotal").value||0),remaining=total-allocated-cents($("previousBalance").value||0);
  $("billAllocated").textContent=money((allocated+cents($("previousBalance").value||0))/100);$("billRemaining").textContent=money(remaining/100);$("billRemaining").className=remaining===0?"balance-paid":"balance-due";
  $("saveMonthlyBill").disabled=!inputs.length||!$("billMonth").value||$("billTotal").value===""||!$("billTotal").validity.valid||inputs.some(i=>!i.validity.valid)||shared.some(x=>!x.title||!(x.lines||x.people||[]).length||!Number.isFinite(x.amount)||x.amount===0||chargeAllocation(x).error)||!$("monthlyBillForm").checkValidity()||remaining!==0||(user&&!ready);
 }
 function loadBillDraft(){
- const m=$("billMonth").value;billLoadedMonth=m;billDraftDirty=false;billDraftRevision=billFingerprint();
+ const m=$("billMonth").value;billLoadedMonth=m;billDraftDirty=false;billDraftRevision=billFingerprint();$("billDescription").value=(data.billDescriptions||{})[m]||(data.lines.some(l=>lineAmount(l,m)!==0)||sharedCharges(m).length?billDescription(m):"Verizon bill");
  const lines=data.lines.slice().sort((a,b)=>(data.people.find(p=>p.id===a.personId)?.name||"Unassigned").localeCompare(data.people.find(p=>p.id===b.personId)?.name||"Unassigned")||a.number.localeCompare(b.number));
  $("billShares").innerHTML=lines.map(l=>'<label class="bill-share"><span><strong>'+esc(l.number)+'</strong><small>'+esc(data.people.find(p=>p.id===l.personId)?.name||"Unassigned")+'</small></span><input aria-label="Share for '+esc(l.number)+'" data-line="'+esc(l.id)+'" type="number" min="0" step="0.01" required value="'+regularAmount(l,m).toFixed(2)+'"></label>').join("")||'<p>Add phone lines first.</p>';
  $("sharedRows").replaceChildren();sharedCharges(m).forEach(x=>addSharedRow(x));$("previousBalance").value=(data.billReferences||{})[m]??"";
@@ -253,6 +253,7 @@ function moveBillingMonth(from,kind){
  if(kind==="special"){l.specialCharges={...(l.specialCharges||{})};l.specialCharges[to]=[...(l.specialCharges[to]||[]),...(l.specialCharges[from]||[])];delete l.specialCharges[from];}
  }
  if(kind==="regular"){next.billReferences={...(next.billReferences||{})};if(Object.hasOwn(next.billReferences,from)){next.billReferences[to]=next.billReferences[from];delete next.billReferences[from];}next.billCharges={...(next.billCharges||{})};if(next.billCharges[from]){next.billCharges[to]=next.billCharges[from];delete next.billCharges[from];}}
+ if(next.billDescriptions?.[from]&&!next.lines.some(l=>lineAmount(l,from)!==0)&&!(next.billCharges||{})[from]?.length){if(!next.billDescriptions[to])next.billDescriptions[to]=next.billDescriptions[from];delete next.billDescriptions[from];}
  data=next;$("billMonth").value=to;billDraftDirty=false;changed();toast("Billing month updated");
 }
 
@@ -263,6 +264,12 @@ function groupedRegular(m,open){
  for(const x of sharedCharges(m)){const byOwner=new Map();for(const a of splitCharge(x)){const id=(x.lines?data.lines.find(l=>l.id===a.id)?.personId:a.id)||"";byOwner.set(id,(byOwner.get(id)||0)+cents(a.amount));}for(const [id,amount] of byOwner){const g=group(id);g.adjustments.push({label:x.title,amount});g.shared+=amount;}}
  const row=(label,amount)=>'<div class="summary-row"><span>'+esc(label)+'</span><b>'+money(amount/100)+'</b></div>';
  return [...groups.entries()].sort((a,b)=>a[1].name.localeCompare(b[1].name)).map(([id,g])=>{const key=m+":"+id;return '<details class="owner-group" data-bill-owner="'+esc(key)+'" '+(open.has(key)?"open":"")+'><summary><strong>'+esc(g.name)+'</strong><span class="owner-count">'+money((g.base+g.shared)/100)+'</span></summary><div class="owner-lines"><details class="owner-group"><summary><strong>Phone line charges</strong><span class="owner-count">'+money(g.base/100)+'</span></summary><div class="owner-lines">'+g.lines.map(l=>row(l.label,l.amount)).join("")+'</div></details><details class="owner-group"><summary><strong>Shared charges &amp; credits</strong><span class="owner-count">'+money(g.shared/100)+'</span></summary><div class="owner-lines">'+g.adjustments.map(a=>row(a.label,a.amount)).join("")+'</div></details>'+row("Net monthly amount",g.base+g.shared)+'</div></details>';}).join("");
+}
+function billDescription(m){
+ const titles=data.lines.flatMap(l=>specialParts(l,m).map(x=>String(x.title||"")));
+ const hasRegular=data.lines.some(l=>regularAmount(l,m)!==0)||sharedCharges(m).length>0||!!(data.billReferences||{})[m];
+ const label=titles.length&&titles.every(t=>/tax/i.test(t))?"Device taxes":titles.length&&titles.every(t=>/previous|carrier|provider|t.mobile|at.t/i.test(t))?"Previous carrier":"Special charges";
+ return (data.billDescriptions||{})[m]||(hasRegular?(titles.length?"Verizon + "+label.toLowerCase():"Verizon bill"):label);
 }
 function renderSpecialHistory(recorded){
  const open=new Set([...$("billHistory").querySelectorAll("details[open]")].map(x=>x.dataset.month));
@@ -278,12 +285,12 @@ function renderSpecialHistory(recorded){
  if(!hasRegular&&!special)return "";
  const titles=data.lines.flatMap(l=>specialParts(l,m).map(x=>String(x.title||"")));
  const tax=titles.length&&titles.every(t=>/tax/i.test(t)),previous=titles.length&&titles.every(t=>/previous|carrier|provider|t.mobile|at.t/i.test(t));
- const specialLabel=tax?"Device taxes":previous?"Previous carrier":"Special charges",description=hasRegular?(special?"Verizon + "+specialLabel.toLowerCase():"Verizon bill"):specialLabel;
+ const specialLabel=tax?"Device taxes":previous?"Previous carrier":"Special charges",description=billDescription(m);
  const month=new Date(m+"-01T00:00:00Z").toLocaleDateString("en-US",{month:"long",year:"numeric",timeZone:"UTC"});
- const regularBody=groupedRegular(m,ownerOpen)+((data.billReferences||{})[m]?'<div class="summary-row"><span>Previous statement balance (not charged again)</span><b>'+money(data.billReferences[m])+'</b></div>':"")+'<button type="button" class="secondary" data-bill-month="'+esc(m)+'">Edit bill</button> <button type="button" class="secondary" data-move-regular="'+esc(m)+'">Change billing month</button>';
+ const regularBody=groupedRegular(m,ownerOpen)+((data.billReferences||{})[m]?'<div class="summary-row"><span>Previous statement balance (not charged again)</span><b>'+money(data.billReferences[m])+'</b></div>':"")+'<button type="button" class="secondary" data-move-regular="'+esc(m)+'">Change billing month</button>';
  const specialBody=groupedSpecial(m)+'<button type="button" class="secondary" data-classify="'+esc(m)+'">Edit classification</button> <button type="button" class="secondary" data-move-special="'+esc(m)+'">Change charge month</button>';
  const section=(label,total,body,key)=>'<details class="owner-group" data-special-key="'+esc(key)+'" '+(specialOpen.has(key)?"open":"")+'><summary><strong>'+esc(label)+'</strong><span class="owner-count">'+money(total)+'</span></summary><div class="owner-lines">'+body+'</div></details>';
- return '<details class="owner-group" data-month="'+esc(m)+'" '+(open.has(m)?"open":"")+'><summary class="bill-month-summary"><strong>'+esc(month)+'</strong><span class="bill-description">'+esc(description)+'</span><span class="owner-count">'+money(regular+special)+'</span></summary><div class="owner-lines">'+(hasRegular?(special?section("Verizon bill",regular,regularBody,m+":regular"):regularBody):"")+(special?(hasRegular?section(specialLabel,special,specialBody,m+":special"):specialBody):'<button type="button" class="secondary" data-classify="'+esc(m)+'">Classify special charges</button>')+'</div></details>';
+ return '<details class="owner-group" data-month="'+esc(m)+'" '+(open.has(m)?"open":"")+'><summary class="bill-month-summary"><strong>'+esc(month)+'</strong><span class="bill-description">'+esc(description)+'</span><span class="owner-count">'+money(regular+special)+'</span></summary><div class="owner-lines">'+(hasRegular?(special?section("Verizon bill",regular,regularBody,m+":regular"):regularBody):"")+(special?(hasRegular?section(specialLabel,special,specialBody,m+":special"):specialBody):'<button type="button" class="secondary" data-classify="'+esc(m)+'">Classify special charges</button>')+'<div class="actions"><button type="button" class="secondary" data-bill-month="'+esc(m)+'">Edit bill</button></div></div></details>';
  }).join("")||'<p>No monthly bills yet.</p>';
  document.querySelectorAll("[data-move-regular]").forEach(b=>b.onclick=()=>moveBillingMonth(b.dataset.moveRegular,"regular"));
  document.querySelectorAll("[data-move-special]").forEach(b=>b.onclick=()=>moveBillingMonth(b.dataset.moveSpecial,"special"));
@@ -341,7 +348,7 @@ $("monthlyBillForm").onsubmit=e=>{
  const inputs=[...$("billShares").querySelectorAll("input")];
  if(data.lines.some(l=>Object.prototype.hasOwnProperty.call(l.monthlyAmounts||l.amounts||{},m))&&!confirm("Replace existing charges for "+m+"? Payments will remain unchanged."))return;
  for(const i of inputs){const l=data.lines.find(l=>l.id===i.dataset.line);l.monthlyAmounts={...(l.monthlyAmounts||l.amounts||{}),[m]:cents(i.value)/100+specialAmount(l,m)};}
- data.billCharges={...(data.billCharges||{}),[m]:readSharedDraft()};data.billReferences={...(data.billReferences||{}),[m]:Number($("previousBalance").value||0)};billDraftDirty=false;$("billDialog").close();changed();toast("Monthly bill saved");
+ data.billDescriptions={...(data.billDescriptions||{}),[m]:$("billDescription").value.trim()};data.billCharges={...(data.billCharges||{}),[m]:readSharedDraft()};data.billReferences={...(data.billReferences||{}),[m]:Number($("previousBalance").value||0)};billDraftDirty=false;$("billDialog").close();changed();toast("Monthly bill saved");
 };
 
 function render(){
@@ -398,7 +405,7 @@ $("jsonFileInput").onchange=async e=>{
     imported.people.forEach(p=>{if(!p.id)p.id=uid();if(typeof p.name!=="string")p.name=String(p.name??"");});
     imported.lines.forEach(l=>{if(!l.id)l.id=uid();if(!l.monthlyAmounts&&l.amounts)l.monthlyAmounts=l.amounts;if(!l.monthlyAmounts)l.monthlyAmounts={};if(l.personId===undefined)l.personId=null;if(l.note===undefined)l.note="";l.bill=Number(l.bill||0);});
     imported.transactions.forEach(t=>{if(!t.id)t.id=uid();if(t.personId===undefined)t.personId=null;if(t.lineId===undefined)t.lineId=null;t.amount=Number(t.amount||0);});
-    data={version:2,people:imported.people,lines:imported.lines,transactions:imported.transactions,billCharges:imported.billCharges||{},billReferences:imported.billReferences||{}};
+    data={version:2,people:imported.people,lines:imported.lines,transactions:imported.transactions,billCharges:imported.billCharges||{},billReferences:imported.billReferences||{},billDescriptions:imported.billDescriptions||{}};
     saveLocal();render();scheduleSave();toast("Imported successfully");
   }catch(x){console.error(x);alert("Could not import JSON: "+(x.message||"Invalid JSON file"));}
   e.target.value="";
