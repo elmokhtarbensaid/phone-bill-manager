@@ -217,13 +217,15 @@ function updateBillTotals(){
  $("billAllocated").textContent=money((allocated+cents($("previousBalance").value||0))/100);$("billRemaining").textContent=money(remaining/100);$("billRemaining").className=remaining===0?"balance-paid":"balance-due";
  $("saveMonthlyBill").disabled=!inputs.length||!$("billMonth").value||$("billTotal").value===""||!$("billTotal").validity.valid||inputs.some(i=>!i.validity.valid)||shared.some(x=>!x.title||!(x.lines||x.people||[]).length||!Number.isFinite(x.amount)||x.amount===0||chargeAllocation(x).error)||!$("monthlyBillForm").checkValidity()||remaining!==0||(user&&!ready);
 }
+function standaloneSpecialBill(m){return data.lines.some(l=>specialAmount(l,m)>0)&&!data.lines.some(l=>regularAmount(l,m)!==0)&&!sharedCharges(m).length&&!Number((data.billReferences||{})[m]||0);}
 function loadBillDraft(){
  const m=$("billMonth").value;billLoadedMonth=m;billDraftDirty=false;billDraftRevision=billFingerprint();$("billDescription").value=(data.billDescriptions||{})[m]||(data.lines.some(l=>lineAmount(l,m)!==0)||sharedCharges(m).length?billDescription(m):"Verizon bill");
+ const standalone=standaloneSpecialBill(m);$("billSpecialNote").textContent=standalone?"Previous carrier or other standalone charges.":data.lines.some(l=>specialAmount(l,m)>0)?"Device taxes and other special charges are preserved separately and are not included in this editor’s Verizon total.":"";
  const lines=data.lines.slice().sort((a,b)=>(data.people.find(p=>p.id===a.personId)?.name||"Unassigned").localeCompare(data.people.find(p=>p.id===b.personId)?.name||"Unassigned")||a.number.localeCompare(b.number));
- $("billShares").innerHTML=lines.map(l=>'<label class="bill-share"><span><strong>'+esc(l.number)+'</strong><small>'+esc(data.people.find(p=>p.id===l.personId)?.name||"Unassigned")+'</small></span><input aria-label="Share for '+esc(l.number)+'" data-line="'+esc(l.id)+'" type="number" min="0" step="0.01" required value="'+regularAmount(l,m).toFixed(2)+'"></label>').join("")||'<p>Add phone lines first.</p>';
+ $("billShares").innerHTML=lines.map(l=>'<label class="bill-share"><span><strong>'+esc(l.number)+'</strong><small>'+esc(data.people.find(p=>p.id===l.personId)?.name||"Unassigned")+'</small></span><input aria-label="Share for '+esc(l.number)+'" data-line="'+esc(l.id)+'" type="number" min="0" step="0.01" required value="'+(standalone?lineAmount(l,m):regularAmount(l,m)).toFixed(2)+'"></label>').join("")||'<p>Add phone lines first.</p>';
  $("sharedRows").replaceChildren();sharedCharges(m).forEach(x=>addSharedRow(x));$("previousBalance").value=(data.billReferences||{})[m]??"";
  const existing=sharedCharges(m).length>0||lines.some(l=>Object.prototype.hasOwnProperty.call(l.monthlyAmounts||l.amounts||{},m));
- $("billTotal").value=existing?(lines.reduce((s,l)=>s+cents(regularAmount(l,m)),0)+cents(sharedTotal(m))+cents((data.billReferences||{})[m]||0))/100:"";
+ $("billTotal").value=existing?(lines.reduce((s,l)=>s+cents(standalone?lineAmount(l,m):regularAmount(l,m)),0)+cents(sharedTotal(m))+cents((data.billReferences||{})[m]||0))/100:"";
  $("billNotice").textContent=existing?"Existing charges loaded. Saving replaces this month’s charges, rather than adding them again.":"Enter the bill total and each line’s share.";
  updateBillTotals();
 }
@@ -318,7 +320,7 @@ function renderBills(){
  if(!billDraftDirty)loadBillDraft();else updateBillTotals();
  const recorded=[...new Set([...data.lines.flatMap(l=>Object.keys(l.monthlyAmounts||l.amounts||{})),...Object.keys(data.billCharges||{})])].sort().reverse();
  renderSpecialHistory(recorded);
- $("billHistory").querySelectorAll("[data-bill-month]").forEach(b=>b.onclick=()=>{if(billDraftDirty&&!confirm("Discard unsaved bill changes?"))return;const m=b.dataset.billMonth;if(data.lines.some(l=>specialAmount(l,m)>0)&&!data.lines.some(l=>regularAmount(l,m)!==0)&&!sharedCharges(m).length&&!Number((data.billReferences||{})[m]||0))openSpecial(m,true);else openBillEditor(m,true);});
+ $("billHistory").querySelectorAll("[data-bill-month]").forEach(b=>b.onclick=()=>{if(billDraftDirty&&!confirm("Discard unsaved bill changes?"))return;openBillEditor(b.dataset.billMonth,true);});
 }
 function syncMobileBillMonth(){const sel=$("billMonthMobile"),m=$("billMonth").value;if(!m)return;const d=new Date(m+"-01T00:00:00Z");sel.replaceChildren();for(let i=-60;i<=60;i++){const v=new Date(d);v.setUTCMonth(v.getUTCMonth()+i);const key=v.toISOString().slice(0,7);sel.add(new Option(v.toLocaleDateString("en-US",{month:"long",year:"numeric",timeZone:"UTC"}),key));}sel.value=m;}
 $("billMonthMobile").onchange=()=>{$("billMonth").value=$("billMonthMobile").value;$("billMonth").onchange();syncMobileBillMonth();};
@@ -349,7 +351,8 @@ $("monthlyBillForm").onsubmit=e=>{
  const m=$("billMonth").value;if(!/^\d{4}-\d{2}$/.test(m))return;
  const inputs=[...$("billShares").querySelectorAll("input")];
  if(data.lines.some(l=>Object.prototype.hasOwnProperty.call(l.monthlyAmounts||l.amounts||{},m))&&!confirm("Replace existing charges for "+m+"? Payments will remain unchanged."))return;
- for(const i of inputs){const l=data.lines.find(l=>l.id===i.dataset.line);l.monthlyAmounts={...(l.monthlyAmounts||l.amounts||{}),[m]:cents(i.value)/100+specialAmount(l,m)};}
+ const standalone=standaloneSpecialBill(m);
+ for(const i of inputs){const l=data.lines.find(l=>l.id===i.dataset.line),amount=cents(i.value)/100;if(standalone){const parts=specialParts(l,m);if(cents(amount)!==cents(specialAmount(l,m))){l.specialCharges={...(l.specialCharges||{})};if(amount){const old=cents(specialAmount(l,m));let left=cents(amount);l.specialCharges[m]=parts.length&&old?parts.map((p,j)=>{const n=j===parts.length-1?left:Math.round(cents(amount)*cents(p.amount)/old);left-=n;return {...p,amount:n/100};}):[{title:$("billDescription").value.trim()||"Previous carrier",amount}];}else delete l.specialCharges[m];}l.monthlyAmounts={...(l.monthlyAmounts||l.amounts||{}),[m]:amount};}else l.monthlyAmounts={...(l.monthlyAmounts||l.amounts||{}),[m]:amount+specialAmount(l,m)};}
  data.billDescriptions={...(data.billDescriptions||{}),[m]:$("billDescription").value.trim()};data.billCharges={...(data.billCharges||{}),[m]:readSharedDraft()};data.billReferences={...(data.billReferences||{}),[m]:Number($("previousBalance").value||0)};billDraftDirty=false;$("billDialog").close();changed();toast("Monthly bill saved");
 };
 
