@@ -308,15 +308,26 @@ $("specialForm").onsubmit=e=>{
 };
 
 
+let selectedBillLines=null;
 function renderLineBills(){
- const select=$("billLineSelect"),old=select.value;
  const lines=data.lines.slice().sort((a,b)=>(data.people.find(p=>p.id===a.personId)?.name||"Unassigned").localeCompare(data.people.find(p=>p.id===b.personId)?.name||"Unassigned")||a.number.localeCompare(b.number));
- select.replaceChildren(...lines.map(l=>new Option([l.number,data.people.find(p=>p.id===l.personId)?.name||"Unassigned",deviceLabel(l)].filter(Boolean).join(" · "),l.id)));
- if(lines.some(l=>l.id===old))select.value=old;
- const l=lines.find(l=>l.id===select.value),out=$("billLineHistory");
- if(!l){out.textContent="No phone lines yet.";return;}
+ if(selectedBillLines===null&&lines.length)selectedBillLines=new Set([lines[0].id]);
+ const selected=lines.filter(l=>selectedBillLines?.has(l.id)),out=$("billLineHistory");
+ $("billLineSelect").textContent=selected.length===1?[selected[0].number,data.people.find(p=>p.id===selected[0].personId)?.name||"Unassigned",deviceLabel(selected[0])].filter(Boolean).join(" · "):selected.length===lines.length&&lines.length?"All "+lines.length+" lines selected":selected.length?selected.length+" lines selected":"Select phone lines";
+ $("billLineOptions").innerHTML=lines.map(l=>'<label class="bill-line-option"><input type="checkbox" value="'+esc(l.id)+'" '+(selectedBillLines?.has(l.id)?"checked":"")+'><span><strong>'+esc(l.number)+'</strong><small>'+esc([data.people.find(p=>p.id===l.personId)?.name||"Unassigned",deviceLabel(l)].filter(Boolean).join(" · "))+'</small></span></label>').join("");
+ $("billLineOptions").querySelectorAll("input").forEach(i=>i.onchange=()=>{if(i.checked)selectedBillLines.add(i.value);else selectedBillLines.delete(i.value);renderLineBills();});
+ if(!selected.length){out.textContent=lines.length?"Select one or more phone lines to view bills.":"No phone lines yet.";return;}
+ const grouped=new Map();
+ for(const l of selected){
  const allocations=l.personId?buildPersonAllocations(l.personId).filter(a=>a.lineId===l.id):lineBreakdown(l.id);
- const rows=allocations.map(a=>{const m=a.month,extras=[...specialParts(l,m),...sharedCharges(m).filter(x=>x.lines).flatMap(x=>splitCharge(x).filter(s=>s.id===l.id).map(s=>({title:x.title,amount:s.amount})))];const base=regularAmount(l,m),adjustment=extras.reduce((s,x)=>s+cents(x.amount),0)/100;return {...a,base,extras,adjustment,total:(cents(base)+cents(adjustment))/100};}).filter(a=>cents(a.base)||a.extras.some(x=>cents(x.amount))||cents(a.paid)||cents(a.balance)).reverse();
+ for(const a of allocations){const m=a.month,extras=[...specialParts(l,m),...sharedCharges(m).filter(x=>x.lines).flatMap(x=>splitCharge(x).filter(s=>s.id===l.id).map(s=>({title:x.title,amount:s.amount})))],base=regularAmount(l,m);
+ if(!cents(base)&&!extras.some(x=>cents(x.amount))&&!cents(a.paid)&&!cents(a.balance))continue;
+ if(!grouped.has(m))grouped.set(m,{month:m,base:0,total:0,paid:0,balance:0,extras:[],applied:[]});
+ const g=grouped.get(m);g.base+=cents(base);g.total+=cents(base)+extras.reduce((s,x)=>s+cents(x.amount),0);g.paid+=cents(a.paid);g.balance+=cents(a.balance);
+ for(const x of extras){const title=x.title||"Additional charge";let e=g.extras.find(e=>e.title===title);if(!e){e={title,amount:0};g.extras.push(e);}e.amount+=cents(x.amount);}
+ for(const x of a.applied||[])g.applied.push({...x,date:x.date+(selected.length>1?" · "+l.number:"")});
+ }}
+ const rows=[...grouped.values()].sort((a,b)=>b.month.localeCompare(a.month)).map(g=>({...g,base:g.base/100,total:g.total/100,paid:g.paid/100,balance:g.balance/100,extras:g.extras.map(x=>({...x,amount:x.amount/100}))}));
  const sum=k=>rows.reduce((s,a)=>s+cents(a[k]),0)/100;
  const fmt=n=>money(n);
  const detail=(label,n)=>'<div class="summary-row"><span>'+esc(label)+'</span><b>'+fmt(n)+'</b></div>';
@@ -329,7 +340,8 @@ function switchBillView(byLine){
 }
 $("billsByMonth").onclick=()=>switchBillView(false);
 $("billsByLine").onclick=()=>switchBillView(true);
-$("billLineSelect").onchange=renderLineBills;
+$("billLineAll").onclick=()=>{selectedBillLines=new Set(data.lines.map(l=>l.id));renderLineBills();};
+$("billLineNone").onclick=()=>{selectedBillLines=new Set();renderLineBills();};
 function renderBills(){
  if(!$('billLinePanel').hidden)renderLineBills();
  if(!$("billMonth").value)$("billMonth").value=new Date().toISOString().slice(0,7);
