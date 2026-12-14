@@ -126,6 +126,7 @@ async function exportPersonStatement(ids,selected=null,next=null,options={}){
  const header=()=>{
  if(logoHex){visual.push({type:"image",x:48,y:25,w:28,h:28});cmds.push("q 28 0 0 28 48 739 cm BI /W 96 /H 96 /CS /RGB /BPC 8 /F /AHx ID "+logoHex+"> EI Q");}
  put("Phone Bill Manager",84,755,16,true,ink);put(options.detailed?"Detailed personal billing statement":"Personal billing statement",84,742,9,false,gray);put("ISSUED ON",564,757,8,false,gray,true);put(new Date().toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"}),564,742,10,true,ink,true);line(48,729,564,729,ink,1);
+ if(options.detailed&&pages.length){y=705;return;}
  put("BILLED TO",48,710,8,false,gray);put(p.name,48,690,19,true);roundedRect(384,650,180,67,netBalance>0?"0.99 0.94 0.94":"0.94 0.97 0.94",7);roundedRect(384,650,180,67,netBalance>0?"0.94 0.81 0.81":"0.81 0.90 0.81",7,true);const centered=(s,yy,size,bold,color)=>put(s,474-width(s,size,bold)/2,yy,size,bold,color);centered(netBalance<0?"AVAILABLE CREDIT":"OUTSTANDING BALANCE",697,8,true,balanceColor);centered(fmt(Math.abs(netBalance)),670,24,true,balanceColor);
  let yy=675;for(const l of lines){const s=[l.number,l.userName,deviceLabel(l)].filter(Boolean).join(" - ");let shown=s;while(width(shown,8,false)>322&&shown.length>1)shown=shown.slice(0,-1);put(shown===s?s:shown.slice(0,-3)+"...",48,yy,8,false,gray);yy-=12;}y=Math.min(630,yy-8);put(options.detailed?"Itemized billing history":"Billing history",48,y,11,true);y-=20;};
  const finish=()=>{pages.push(cmds);visualPages.push(visual);cmds=[];visual=[];};
@@ -143,7 +144,7 @@ async function exportPersonStatement(ids,selected=null,next=null,options={}){
  header();
  const count=alloc.filter(a=>a.month===row.month).reduce((n,a)=>{const l=lines.find(l=>l.id===a.lineId);return n+4+(l?specialParts(l,a.month).length:0)+sharedCharges(a.month).filter(x=>l?x.lines?.includes(l.id):!x.lines&&x.people?.includes(a.lineId.slice(8))).length;},0)+row.receipts.length*2+5;
  step=Math.max(10,Math.min(15,Math.floor((y-90)/Math.max(1,count))));font=step<13?8:9;
- entry("Combined line charges are shown as recorded; named adjustments are itemized.",null);
+ if(!pages.length)entry("Combined line charges are shown as recorded; named adjustments are itemized.",null);
  section(month(row.month));
  for(const a of alloc.filter(a=>a.month===row.month)){
  const l=lines.find(l=>l.id===a.lineId),owner=owners.find(o=>"account:"+o.id===a.lineId);
