@@ -277,3 +277,11 @@ html:is([data-theme=frost],[data-theme=ocean],[data-theme=smoke]) input[type=che
 html[data-theme=ocean] .shared-credit{color:#86efac}
 html[data-theme=ocean] .shared-debit{color:#fca5a5}
 @media(max-width:600px){html:is([data-theme=frost],[data-theme=ocean],[data-theme=smoke]) body{background-attachment:scroll}}
+
+/* High-contrast glass: pale neutral surfaces for dark financial text. */
+html[data-theme=frost]{--glass-bg:#b8c1cb;--glass-sub:#d5dce3;--glass-glow:#e9edf1;--glass-panel:#f8fafcba;--glass-header:#e9edf2ed;--glass-fg:#17212c;--glass-border:#9daab8;--glass-edge:#fffffff0;--glass-tint:#ffffff25;--glass-action:#40566d;background:#b8c1cb}
+html[data-theme=ocean]{--glass-bg:#aabdcf;--glass-sub:#c8d8e6;--glass-glow:#e5edf5;--glass-panel:#f4f8fcba;--glass-header:#e3ebf3ed;--glass-fg:#17212c;--glass-border:#91a8bc;--glass-edge:#fffffff0;--glass-tint:#ffffff25;--glass-action:#365b7e;--glass-accent:#365b7e;--glass-shade:#253b502e;background:#aabdcf;color-scheme:light}
+html:is([data-theme=frost],[data-theme=ocean]){--pbm-fff:#edf2f7;--pbm-211b19:#17212c;--pbm-6d625d:#435263;--pbm-e8dfda:var(--glass-border);--pbm-d9cec6:var(--glass-border);--pbm-faf5f0:#e5edf5;--pbm-fff3e8:#e5edf5;--pbm-fff0e3:#e5edf5;--pbm-853600:#29445e;--pbm-f1ebe7:#c1ccd8;--pbm-f3eeea:#c1ccd8;--pbm-c43b3b:#a51d29;--pbm-198754:#08613a}
+html:is([data-theme=frost],[data-theme=ocean]) .shared-credit{color:#08613a}
+html:is([data-theme=frost],[data-theme=ocean]) .shared-debit{color:#a51d29}
+html[data-theme=smoke]{--pbm-c43b3b:#ff9a9f;--pbm-198754:#86efac}
