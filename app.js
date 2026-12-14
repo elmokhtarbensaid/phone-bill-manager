@@ -135,12 +135,15 @@ async function exportPersonStatement(ids,selected=null,next=null,options={}){
  const rowSize=r=>Math.max(r.cells.some(a=>cents(a.balance)>0)?40:25,r.receipts.length*12+9);
  const chunks=[];let chunkRows=[],used=0;for(const r of rows){for(let i=0;i<Math.max(1,r.receipts.length);i+=24){const part={...r,receipts:r.receipts.slice(i,i+24),continuation:i>0,cells:i>0?r.cells.map(()=>({billed:0,paid:0,balance:0})):r.cells};const h=rowSize(part);if(chunkRows.length>=12||used+h>Math.max(160,Math.min(400,445-lines.length*12))){chunks.push(chunkRows);chunkRows=[];used=0;}chunkRows.push(part);used+=h;}}if(chunkRows.length||!chunks.length)chunks.push(chunkRows);
  if(options.detailed){
- header();
+ let step=15,font=9;
  const ensure=h=>{if(y-h<45){finish();header();}};
- const entry=(label,amount,bold=false)=>{const words=String(label).split(/\s+/),parts=[];let s="";for(const word of words){if(s&&width(s+" "+word,9,bold)>385){parts.push(s);s="";}s+=(s?" ":"")+word;while(width(s,9,bold)>385){let n=s.length;while(n>1&&width(s.slice(0,n),9,bold)>385)n--;parts.push(s.slice(0,n));s=s.slice(n);}}if(s||!parts.length)parts.push(s);for(let i=0;i<parts.length;i++){ensure(15);put(parts[i],54,y,9,bold);if(i===0&&amount!==null)put(fmt(amount),558,y,9,bold,amount<0?green:ink,true);y-=15;}};
+ const entry=(label,amount,bold=false)=>{const words=String(label).split(/\s+/),parts=[];let s="";for(const word of words){if(s&&width(s+" "+word,font,bold)>385){parts.push(s);s="";}s+=(s?" ":"")+word;while(width(s,font,bold)>385){let n=s.length;while(n>1&&width(s.slice(0,n),font,bold)>385)n--;parts.push(s.slice(0,n));s=s.slice(n);}}if(s||!parts.length)parts.push(s);for(let i=0;i<parts.length;i++){ensure(step);put(parts[i],54,y,font,bold);if(i===0&&amount!==null)put(fmt(amount),558,y,font,bold,amount<0?green:ink,true);y-=step;}};
  const section=(s)=>{ensure(36);y-=5;rect(48,y-5,516,18,head);put(s,54,y,10,true);y-=23;};
- entry("Combined line charges are shown as recorded; named adjustments are itemized.",null);
  for(const row of rows){
+ header();
+ const count=alloc.filter(a=>a.month===row.month).reduce((n,a)=>{const l=lines.find(l=>l.id===a.lineId);return n+4+(l?specialParts(l,a.month).length:0)+sharedCharges(a.month).filter(x=>l?x.lines?.includes(l.id):!x.lines&&x.people?.includes(a.lineId.slice(8))).length;},0)+row.receipts.length*2+5;
+ step=Math.max(10,Math.min(15,Math.floor((y-90)/Math.max(1,count))));font=step<13?8:9;
+ entry("Combined line charges are shown as recorded; named adjustments are itemized.",null);
  section(month(row.month));
  for(const a of alloc.filter(a=>a.month===row.month)){
  const l=lines.find(l=>l.id===a.lineId),owner=owners.find(o=>"account:"+o.id===a.lineId);
@@ -154,9 +157,9 @@ async function exportPersonStatement(ids,selected=null,next=null,options={}){
  }
  entry("Month net billed",row.cells.reduce((s,a)=>s+cents(a.billed),0)/100,true);
  if(showPayments&&row.receipts.length){entry(partial?"Payments and credits applied":"Payments received",null,true);for(const t of row.receipts)entry((t.credit?"Billing credit applied ":"Payment ")+String(t.date||"")+(t.description?" - "+t.description:""),-Math.abs(t.amount));}
- }
- if(showSummary){section("Statement summary");for(const [k,v] of summary){ensure(20);put(k,54,y,11,true);put(v,558,y,11,true,k===summary[2][0]?balanceColor:ink,true);y-=20;}}
  finish();
+ }
+ if(showSummary||!rows.length){header();section("Statement summary");for(const [k,v] of summary){ensure(20);put(k,54,y,11,true);put(v,558,y,11,true,k===summary[2][0]?balanceColor:ink,true);y-=20;}finish();}
  }else for(const chunk of chunks){for(let g=0;g<groups.length;g++){const cols=groups[g],lastGroup=g===groups.length-1;header();const paymentLabel=t=>{const dt=new Date(String(t.date||"").slice(0,10)+"T00:00:00Z");return t.credit?"Credit "+t.date:Number.isNaN(dt.getTime())?String(t.date||""):dt.toLocaleDateString("en-US",{month:"short",day:"2-digit",timeZone:"UTC"});},pw=lastGroup&&showPayments?Math.max(88,width(partial?"Payments applied":"Payments received",8,true)+14,...chunk.flatMap(r=>r.receipts.map(t=>width(paymentLabel(t),8,false)+width(num(t.amount),8,true)+22))):0,mw=65,bw=57,w=(516-mw-bw-pw)/Math.max(1,cols.length),right=i=>48+mw+bw+w*(i+1)-6,br=48+mw+bw-6,tableTop=y+15;
  roundedRect(48,y-14,516,29,head,6);rect(48,y-14,516,15,head);put("Month",54,y-3,8,true);cols.forEach((l,i)=>{put(l.number,right(i),y+3,8,true,ink,true);put(String(l.note).slice(0,Math.max(18,Math.floor((w-10)/3.8))),right(i),y-8,7.5,false,gray,true);});put(lastGroup?"Billed":"Subtotal",br,y-3,8,true,ink,true);if(lastGroup&&showPayments)put(partial?"Payments applied":"Payments received",564-pw+7,y-3,8,true);y-=14;
  const totals=r=>{const cs=lastGroup?r.cells:cols.map(l=>r.cells[columns.indexOf(l)]);return {billed:cs.reduce((s,a)=>s+cents(a.billed),0)/100,balance:cs.reduce((s,a)=>s+cents(a.balance),0)/100};};
