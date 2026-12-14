@@ -285,3 +285,18 @@ html:is([data-theme=frost],[data-theme=ocean],[data-theme=smoke]) :is(button:not
 html:is([data-theme=frost],[data-theme=ocean],[data-theme=smoke]) .app-nav button[aria-pressed=true]{background-color:var(--glass-control);outline:1px solid var(--glass-rim-dark)}
 html:is([data-theme=frost],[data-theme=ocean],[data-theme=smoke]) input[type=checkbox]{accent-color:var(--glass-accent)}
 @media(max-width:600px){html:is([data-theme=frost],[data-theme=ocean],[data-theme=smoke]) body{background-attachment:scroll}}
+
+/* Crystal, Champagne and Obsidian — neutral polished glass palettes. */
+html[data-theme=frost]{--glass-bg:#b6b9bd;--glass-sub:#92969d;--glass-glow:#e2e3e5;--glass-fg:#17191c;--glass-header:#e2e3e5f5;--glass-rim:#ffffffed;--glass-rim-dark:#62697088;--glass-panel:#ffffff12;--glass-control:#ffffff30;--pbm-211b19:#17191c;--pbm-6d625d:#45494f;--pbm-fff:#e2e3e5;--pbm-f7f5f3:#b6b9bd;--pbm-853600:#353b42;--pbm-c43b3b:#9e1828;--pbm-198754:#006137;background:#b6b9bd}
+html[data-theme=ocean]{--glass-bg:#c9bba6;--glass-sub:#aa967d;--glass-glow:#f1e8d8;--glass-fg:#282017;--glass-header:#f1e8d8f5;--glass-rim:#fff7e8;--glass-rim-dark:#78644b88;--glass-reflect:#fff7e8b0;--glass-panel:#fff4dd12;--glass-control:#fff4dd30;--glass-border:#9d8b74;--glass-accent:#584a3c;--pbm-211b19:#282017;--pbm-6d625d:#584a3c;--pbm-fff:#f1e8d8;--pbm-f7f5f3:#c9bba6;--pbm-853600:#584a3c;--pbm-faf5f0:#e9dfcf;--pbm-fff3e8:#e9dfcf;--pbm-fff0e3:#e9dfcf;--pbm-f1ebe7:#c9bba6;--pbm-f3eeea:#c9bba6;--pbm-c43b3b:#9e1828;--pbm-198754:#006137;background:#c9bba6}
+html[data-theme=smoke]{--glass-bg:#22252a;--glass-sub:#0a0b0e;--glass-glow:#464b51;--glass-fg:#f5f5f5;--glass-header:#25282ef5;--glass-rim:#e6f1ffba;--glass-rim-dark:#858f9c70;--glass-reflect:#ffffff80;--glass-panel:#ffffff08;--glass-control:#ffffff16;--glass-accent:#c5cad3;--pbm-211b19:#f5f5f5;--pbm-6d625d:#c5cad3;--pbm-853600:#e0e5ed;--pbm-47352b:#f5f5f5;--pbm-fff:#292c32;--pbm-f7f5f3:#22252a;--pbm-faf5f0:#292c32;--pbm-fff3e8:#292c32;--pbm-fff0e3:#292c32;--pbm-f4e9e0:#343840;--pbm-efd8c4:#454a53;--pbm-eaded5:#343840;--pbm-ddd:#555b65;--pbm-c43b3b:#ff858d;--pbm-198754:#80e9af;background:#22252a;color-scheme:dark}
+html:is([data-theme=frost],[data-theme=ocean],[data-theme=smoke]) body{background:radial-gradient(ellipse at 12% 5%,var(--glass-glow),transparent 65%),linear-gradient(145deg,var(--glass-bg),var(--glass-sub));background-attachment:fixed}
+html:is([data-theme=frost],[data-theme=ocean],[data-theme=smoke]) :is(body>header,article,.stats>div,dialog){-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+html[data-theme=smoke] :is(h1,h2,h3,h4,label,legend,th,summary,.app-nav button,option){color:var(--glass-fg)}
+html[data-theme=smoke] :is(input,select,textarea,option){background-color:#292c32;color:#f5f5f5}
+html[data-theme=smoke] :is(input,textarea)::placeholder{color:#c5cad3;opacity:1}
+html[data-theme=smoke] .shared-credit{color:#80e9af}
+html[data-theme=smoke] .shared-debit{color:#ff858d}
+html:is([data-theme=frost],[data-theme=ocean]) .shared-credit{color:#006137}
+html:is([data-theme=frost],[data-theme=ocean]) .shared-debit{color:#9e1828}
+@media(max-width:600px){html:is([data-theme=frost],[data-theme=ocean],[data-theme=smoke]) body{background-attachment:scroll}}
